@@ -19,7 +19,8 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M1.1 | Sign up and log in with secure credentials | Mandatory | 10 | Reject wrong password and expired credentials | Not started |
 | M1.2 | Save address, diet (veg, non-veg, Jain), allergens and default budget | Mandatory | 10 | Read back after login and restart | Not started |
 | M1.3 | Isolate each user's carts and orders | Mandatory | 10 | Two users attempt cross-account read, edit, track and cancel via HTTP and MCP | Not started |
-| M2.1 | Seed the official six-city catalogue | Mandatory | 15 | Seed twice and compare counts and keys with source | Not started |
+| DATA | Verify official input files before seeding | Project check | — | [Archive, CSV parity, IDs, joins and counts](DATASET_NOTES.md) | Verified by test |
+| M2.1 | Seed the official six-city catalogue preserving R001–R120 and D0001–D3000 | Mandatory | 15 | Seed twice and compare counts and keys with source | Not started |
 | M2.2 | Search by cuisine, veg, price and rating | Mandatory | 15 | Check each filter and their intersection at boundaries | Not started |
 | M2.3 | Filter by delivery ETA (prep time + distance-based travel) | Mandatory | 15 | Compare known distances and exact time limit | Not started |
 | M2.4 | Serve menus | Mandatory | 15 | Match restaurant and dishes to seed | Not started |
@@ -76,9 +77,8 @@ One account, one track, original work only. Copied or shared code and impersonat
 
 ## Open questions
 
-1. Where are the official catalogue, sample intents and expected outcomes? Check any accompanying schema and instructions before coding.
+1. How should the grader handle intents 5 and 6 given the [catalogue conflicts](DATASET_NOTES.md)?
 2. Are there additional tested routes or tool schemas, including edit and remove semantics, confirmation field spelling, expiry and second approval? How should an external client signal explicit consent?
-3. What units apply to budget and prices? Does the cap include fees and taxes? How are Jain and eggetarian eligibility encoded?
+3. Is the profile budget in rupees like dish prices, and does it include fees and taxes? Should eggetarian allow both veg and egg?
 4. How should city-only eval profiles determine distance, opening hours and delivery location? What are the rules for multi-item ETA, cancellation and mixed restaurants?
 5. Which submission deadline controls? Confirm with contactus@acciojob.com. Which host and model provider will be available for day two?
-6. Streaming is in the architecture and G1. Plan to include it.

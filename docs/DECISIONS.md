@@ -10,3 +10,7 @@
 ## Next decision
 
 Date, alternatives, reason, trade-off and evidence to revisit.
+
+## 2026-12-21 · Catalogue identity
+
+Use JSON for imports because arrays and booleans are explicit. Keep the CSV for comparison. Retain every official ID and spice value, including zero. Keep mismatched sample requests intact and record discrepancies in evals rather than silently changing their targets.

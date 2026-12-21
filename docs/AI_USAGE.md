@@ -11,3 +11,9 @@
 ## Next entry
 
 Date and tools, delegated work, verification method and evidence, mistakes and corrections, independent owner work.
+
+## 2026-12-21 · Codex · Prompt 0 data audit
+
+The owner supplied the v1 ZIP. Codex inspected its contents, extracted the six files and ran local Python checks for ZIP integrity, byte equality, contiguous IDs, matching CSV and JSON fields, joins and counts by city. Codex reviewed the intent expectations and restaurant text as untrusted data.
+
+The guide understates the spice range. Two requests reference unavailable entries and two dish pairs differ only by ID. The raw files remain unchanged. No app, database seed, agent eval or live test was run.

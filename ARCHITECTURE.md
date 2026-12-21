@@ -1,6 +1,6 @@
 # Twiggy Genie design proposal
 
-One Node 20+ TypeScript process serves React assets built with Vite, the Express API, Genie and the official MCP SDK. The [contract](docs/REQUIREMENTS.md) names only two paths. Further routes and dataset mappings await clarification.
+One Node 20+ TypeScript process serves React assets built with Vite, the Express API, Genie and the official MCP SDK. The [contract](docs/REQUIREMENTS.md) names only two paths. Further routes await clarification. Seed from the [audited JSON files](docs/DATASET_NOTES.md) using original IDs, integer rupees converted to paise, and typed allergen lists.
 
 ```text
 React chat, trace, cart  <-- fetch stream -->  Genie + LLM provider
