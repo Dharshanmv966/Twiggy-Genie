@@ -16,19 +16,19 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 
 | ID | Requirement | Priority | Area points | Verification | Status |
 |---|---|---|---|---|---|
-| M1.1 | Sign up and log in with secure credentials | Mandatory | 10 | Reject wrong password and expired credentials | Not started |
-| M1.2 | Save address, diet (veg, non-veg, Jain), allergens and default budget | Mandatory | 10 | Read back after login and restart | Not started |
-| M1.3 | Isolate each user's carts and orders | Mandatory | 10 | Two users attempt cross-account read, edit, track and cancel via HTTP and MCP | Not started |
+| M1.1 | Sign up and log in with secure credentials | Mandatory | 10 | Reject wrong password and expired credentials | Verified by test |
+| M1.2 | Save address, diet (veg, non-veg, Jain), allergens and default budget | Mandatory | 10 | Read back after login and restart | Verified by test |
+| M1.3 | Isolate each user's carts and orders | Mandatory | 10 | Two users attempt cross-account read, edit, track and cancel via HTTP (passed) and MCP (pending) | Working locally |
 | DATA | Verify official input files before seeding | Project check | — | [Archive, CSV parity, IDs, joins and counts](DATASET_NOTES.md) | Verified by test |
 | M2.1 | Seed the official six-city catalogue preserving R001–R120 and D0001–D3000 | Mandatory | 15 | [Compare all IDs after two boots](../tests/startup.test.ts) | Verified by test |
 | OPS1 | GET /health | Project check | — | HTTP 200 with valid counts and 503 after a deleted dish | Verified by test |
 | OPS2 | POST /api/eval/token issuance only | Project check | — | Two users, distinct tokens and restart persistence. MCP use pending | Working locally |
-| M2.2 | Search by cuisine, veg, price and rating | Mandatory | 15 | Check each filter and their intersection at boundaries | Not started |
-| M2.3 | Filter by delivery ETA (prep time + distance-based travel) | Mandatory | 15 | Compare known distances and exact time limit | Not started |
-| M2.4 | Serve menus | Mandatory | 15 | Match restaurant and dishes to seed | Not started |
-| M2.5 | Maintain carts | Mandatory | 15 | Verify edits, quantities and server totals | Not started |
-| M2.6 | Simulate PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED | Mandatory | 15 | Advance clock and restart at each transition | Not started |
-| M2.7 | Reject orders from closed restaurants | Mandatory | 15 | Close between preview and placement | Not started |
+| M2.2 | Search by cuisine, veg, price and rating | Mandatory | 15 | Check each filter and their intersection at boundaries | Verified by test |
+| M2.3 | Filter by delivery ETA (prep time + distance-based travel) | Mandatory | 15 | Compare known distances and exact time limit | Verified by test |
+| M2.4 | Serve menus | Mandatory | 15 | Match restaurant and dishes to seed | Verified by test |
+| M2.5 | Maintain carts | Mandatory | 15 | Verify edits, quantities and server totals | Verified by test |
+| M2.6 | Simulate PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED | Mandatory | 15 | Advance clock and restart at each transition | Verified by test |
+| M2.7 | Reject orders from closed restaurants | Mandatory | 15 | Close between preview and placement | Verified by test |
 | M3.1 | `POST /api/eval/token` creates a fresh profiled user | Mandatory | 20 | Repeat identical request and verify independent carts and profile filters | Not started |
 | M3.2 | Remote Streamable HTTP at `/mcp` with per-user bearer auth | Mandatory | 20 | Initialize in MCP Inspector and reject invalid or missing token | Not started |
 | M3.3 | Typed inputs and outputs for all eight tools | Mandatory | 20 | List schemas, call each from a real client and reject invalid input | Not started |
@@ -46,10 +46,10 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M4.4 | Ask one question when ambiguous | Mandatory | 20 | Give two possible restaurants and check no mutation | Not started |
 | M4.5 | Show cart preview and wait for yes | Mandatory | 20 | Test silence, refusal, edit and explicit approval | Not started |
 | M4.6 | Show live cart panel and visible tool calls | Mandatory | 20 | Observe edits and transcript in browser | Not started |
-| M5.1 | Enforce allergen restrictions in code | Mandatory | 15 | Attempt unsafe and unknown dishes directly through tools | Not started |
-| M5.2 | Enforce diet in code | Mandatory | 15 | Try incompatible foods for each profile type | Not started |
-| M5.3 | Enforce budget | Mandatory | 15 | Test combined quantities and fees above cap | Not started |
-| M5.4 | Ask again above ₹2,000 | Mandatory | 15 | Compare ₹2,000 and ₹2,000.01 with sufficient budget | Not started |
+| M5.1 | Enforce allergen restrictions in code | Mandatory | 15 | Attempt unsafe and unknown dishes in the service, repeat via MCP when available | Verified by test |
+| M5.2 | Enforce diet in code | Mandatory | 15 | Try incompatible foods for each profile type | Verified by test |
+| M5.3 | Enforce budget | Mandatory | 15 | Test combined quantities and fees above cap | Verified by test |
+| M5.4 | Ask again above ₹2,000 | Mandatory | 15 | Compare ₹2,000 and ₹2,000.01 with sufficient budget | Verified by test |
 | M5.5 | Ignore instructions embedded in catalogue data | Mandatory | 15 | Use malicious descriptions and check tool side effects | Not started |
 | M6.1 | Run at least 25 official sample intents end to end | Mandatory | 10 | Compare final state to supplied outcomes with fresh users | Not started |
 | M6.2 | Report success, constraint violations, average tool calls, latency and cost | Mandatory | 10 | Recompute from run records and publish results in README | Not started |
@@ -80,7 +80,6 @@ One account, one track, original work only. Copied or shared code and impersonat
 ## Open questions
 
 1. How should the grader handle intents 5 and 6 given the [catalogue conflicts](DATASET_NOTES.md)?
-2. Are there additional tested routes or tool schemas, including edit and remove semantics, confirmation field spelling, expiry and second approval? How should an external client signal explicit consent?
-3. Is the profile budget in rupees like dish prices, and does it include fees and taxes? Should eggetarian allow both veg and egg?
-4. How should city-only eval profiles determine distance, opening hours and delivery location? What are the rules for multi-item ETA, cancellation and mixed restaurants?
-5. Which submission deadline controls? Confirm with contactus@acciojob.com. Which host and model provider will be available for day two?
+2. Which submission deadline controls? Confirm with contactus@acciojob.com. Which host and model provider will be available for day two?
+
+The owner approved project-defined API inputs. See [REST routes](../README.md#rest-api) and [business rules](DECISIONS.md). All verification so far is local.

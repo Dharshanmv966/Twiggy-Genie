@@ -24,3 +24,11 @@ The guide understates the spice range. Two requests reference unavailable entrie
 - Codex implemented the migration, startup, health, token issuance, deployment probe, tests and container recipe. Checked a clean npm install, TypeScript build, two Vitest tests, HTTP responses and two production-mode launches on one local file. The restart retained 120 restaurants, 3,000 dishes, two users and two token digests.
 - The original Vitest command included compiled duplicates. Restricted discovery with --dir tests. A clean install attempted a native rebuild, so verified the bundled SQLite binary with npm ci --ignore-scripts. The SDK probe failed at anonymous MCP initialization (404). Docker daemon unavailable.
 - Gitleaks 8.30.1 scanned all four original commits with no findings. Repeat on each new commit. The connected Vercel account listed no Twiggy project or database integration. No live checks, Inspector session, agent evals or bonus work took place.
+
+## 2026-12-21 · Codex · Revised Prompt 1
+
+The owner supplied Claude’s revised playbook and approved defining missing REST paths and arguments. Codex wrote the commerce migration, authentication, search, checkout, documentation and tests. No manual owner acceptance or deployment is claimed.
+
+Vitest passed in a temporary copy with a test profile whose allergen array TypeScript inferred too broadly. Explicit profile typing fixed the build. Review also caught that an early second acknowledgement could advance prompt state. It now fails without advancing, covered by a repeated early attempt. Offloaded macOS dependencies stalled workspace runs. A clean install restored the build and test suite.
+
+Nine tests passed locally. Real curl requests against the local server returned D0618 at 27,200 paise and 27 minutes, placed an order, rejected reuse with PREVIEW and cancelled it. HTTP tests covered two users and login after restart. No agent evals or live checks ran.
