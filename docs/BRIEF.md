@@ -1,6 +1,6 @@
 # India AI Open · Round 2
 
-Source: [participant portal](https://indiaaiopen.acciojob.com/aiopen/), supplied by the owner on 21 December 2026. The expanded problem and submission sections follow verbatim. Only the first FAQ answer was expanded. See [requirements](REQUIREMENTS.md) for the conflicting public deadline.
+Source: [participant portal](https://indiaaiopen.acciojob.com/aiopen/), supplied by the owner on 21 December 2026. The expanded problem and submission sections follow verbatim. The owner supplied the expanded FAQ and scoring panel separately. See [requirements](REQUIREMENTS.md) for the conflicting public deadline.
 
 ```text
 How Round 2 works
@@ -108,24 +108,29 @@ Before you submit
 
 Questions about Round 2
 When is the last time to submit?
-
 Sun 27 Dec, 11:59 PM IST. Late submissions aren't accepted.
 Can I change my links after submitting?
-
+No. Links lock once you submit, so check them before you do. If we can't open your repo or live link, you get one chance to fix them and submit again.
 Do I need to finish everything?
-
+No. Every requirement scores on its own. Mandatory items only count if they work on your live link.
 How is Round 2 scored?
-
+100 core points plus up to 30 bonus, capped at 100. Final score is 50% project and 50% AI walkthrough, ranked within your level.
 Can I use AI tools? Can I work in a team?
-
+AI tools, yes. Teams, no. Round 2 is solo.
 What happens in the AI walkthrough?
-
+After you submit, our AI interviewer spends 20 minutes going through your code with you.
 Can I use code I wrote before?
-
+Start a fresh repo after the brief unlocks. Commits should be spread across the 5 days.
 How long must my live link stay up?
-
+Until 31 Jan. Use any free tier listed in the brief.
 I'm working. Will my company know?
-
+No. Your participation stays confidential.
 Who do I contact for help?
+Tap the chat button. We're available 9 AM to 10 PM.
 
+How we score
+100 core + up to 30 bonus, capped at 100
+Auth and data modelSecure auth, per-user isolation, clean schema.10Commerce APICorrect filters and ETA, order lifecycle, closed-restaurant rules.15MCP serverTyped schemas, per-user auth, the confirmation flow, and it works in a real MCP client.20Agent qualityMulti-turn edits, clarifying questions, confirmation before ordering.20GuardrailsHidden tests: allergen and diet traps, budget traps, injected menu text.15EvalsA reproducible script and honest numbers.10EngineeringDeployment, README, ARCHITECTURE.md, code quality, tests.10BonusAny bonus feature, working live. Total is capped at 100.+30
+Hidden tests: 15 ordering tasks on your MCP server, with allergen, budget and injected-text traps.
+Final Round 2 score = 50% project + 50% AI walkthrough, ranked within your level.
 ```
