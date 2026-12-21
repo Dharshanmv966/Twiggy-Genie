@@ -20,7 +20,9 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M1.2 | Save address, diet (veg, non-veg, Jain), allergens and default budget | Mandatory | 10 | Read back after login and restart | Not started |
 | M1.3 | Isolate each user's carts and orders | Mandatory | 10 | Two users attempt cross-account read, edit, track and cancel via HTTP and MCP | Not started |
 | DATA | Verify official input files before seeding | Project check | — | [Archive, CSV parity, IDs, joins and counts](DATASET_NOTES.md) | Verified by test |
-| M2.1 | Seed the official six-city catalogue preserving R001–R120 and D0001–D3000 | Mandatory | 15 | Seed twice and compare counts and keys with source | Not started |
+| M2.1 | Seed the official six-city catalogue preserving R001–R120 and D0001–D3000 | Mandatory | 15 | [Compare all IDs after two boots](../tests/startup.test.ts) | Verified by test |
+| OPS1 | GET /health | Project check | — | HTTP 200 with valid counts and 503 after a deleted dish | Verified by test |
+| OPS2 | POST /api/eval/token issuance only | Project check | — | Two users, distinct tokens and restart persistence. MCP use pending | Working locally |
 | M2.2 | Search by cuisine, veg, price and rating | Mandatory | 15 | Check each filter and their intersection at boundaries | Not started |
 | M2.3 | Filter by delivery ETA (prep time + distance-based travel) | Mandatory | 15 | Compare known distances and exact time limit | Not started |
 | M2.4 | Serve menus | Mandatory | 15 | Match restaurant and dishes to seed | Not started |
@@ -64,7 +66,7 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | B3 | Group orders via shared link | Optional | +30 | Two browsers add items | Not started |
 | B4 | Time or weather suggestions | Optional | +30 | Vary context and verify safe recommendations | Not started |
 | S1 | Use a fresh public repo after unlock with commits across five days | Mandatory | — | Check GitHub creation and git log | Not started |
-| S2 | Keep secrets out of entire history | Mandatory | — | Scan all commits before publishing changes and submission | Not started |
+| S2 | Keep secrets out of entire history | Mandatory | — | Gitleaks 8.30.1 on all refs, repeat before submission | Verified by test |
 | S3 | Build solo within window and explain every line | Mandatory | — | Review diffs and record AI checks | Not started |
 | S4 | Submit repo, live link and three lines within 600 characters | Mandatory | — | Validate links and count characters before owner attestation | Not started |
 | S5 | Complete one camera and mic walkthrough | Mandatory | — | Rehearse code flow and an actual eval failure | Not started |

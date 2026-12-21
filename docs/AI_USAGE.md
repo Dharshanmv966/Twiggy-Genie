@@ -17,3 +17,10 @@ Date and tools, delegated work, verification method and evidence, mistakes and c
 The owner supplied the v1 ZIP. Codex inspected its contents, extracted the six files and ran local Python checks for ZIP integrity, byte equality, contiguous IDs, matching CSV and JSON fields, joins and counts by city. Codex reviewed the intent expectations and restaurant text as untrusted data.
 
 The guide understates the spice range. Two requests reference unavailable entries and two dish pairs differ only by ID. The raw files remain unchanged. No app, database seed, agent eval or live test was run.
+
+## 2026-12-21 · Codex · Deployment prerequisites
+
+- The owner requested deployment and provided planning advice from Claude. The repository contained only planning documents and data. No v2 playbook or implementation was found.
+- Codex implemented the migration, startup, health, token issuance, deployment probe, tests and container recipe. Checked a clean npm install, TypeScript build, two Vitest tests, HTTP responses and two production-mode launches on one local file. The restart retained 120 restaurants, 3,000 dishes, two users and two token digests.
+- The original Vitest command included compiled duplicates. Restricted discovery with --dir tests. A clean install attempted a native rebuild, so verified the bundled SQLite binary with npm ci --ignore-scripts. The SDK probe failed at anonymous MCP initialization (404). Docker daemon unavailable.
+- Gitleaks 8.30.1 scanned all four original commits with no findings. Repeat on each new commit. The connected Vercel account listed no Twiggy project or database integration. No live checks, Inspector session, agent evals or bonus work took place.

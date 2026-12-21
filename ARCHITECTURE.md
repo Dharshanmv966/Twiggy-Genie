@@ -1,6 +1,28 @@
-# Twiggy Genie design proposal
+# Twiggy Genie architecture
 
-One Node 20+ TypeScript process serves React assets built with Vite, the Express API, Genie and the official MCP SDK. The [contract](docs/REQUIREMENTS.md) names only two paths. Further routes await clarification. Seed from the [audited JSON files](docs/DATASET_NOTES.md) using original IDs, integer rupees converted to paise, and typed allergen lists.
+## Running locally
+
+```text
+Official JSON → Zod → SQLite migration and seed → catalogue count check → listen
+                      ↑                                      |
+                      |                                      v
+                SQLite on disk ← Express ← GET /health or POST /api/eval/token
+```
+
+[Startup](src/server.ts) opens one SQLite file before accepting traffic. [Migration 1](src/db.ts) creates tables, imports the catalogue and sets SQLite user_version in a single immediate transaction. A failed import rolls back. Subsequent starts preserve existing data. Unsupported versions and wrong counts stop startup. WAL files must share the database volume. A readiness probe checks counts, so it cannot detect every possible corruption or validate MCP.
+
+| Table | Stored data |
+|---|---|
+| restaurants | Official ID, city, remaining fields as JSON |
+| dishes | Official ID, indexed restaurant foreign key, integer paise and remaining fields as JSON |
+| users | Local ID, profile JSON with diet, city and allergens, integer budget in paise |
+| tokens | SHA-256 digest of a random 32-byte bearer credential, user foreign key, UTC expiry |
+
+[Express](src/app.ts) limits JSON bodies and request rates. It validates profile inputs and city membership, then writes the user and token digest atomically. Credential validation on MCP calls and expired record cleanup are still pending. JSON keeps the import small but requires explicit validation and filtering when read. SQLite avoids a separate database service but requires a persistent disk and a single writer. The current server must not use ephemeral function storage.
+
+## Planned ordering system
+
+One Node 22+ TypeScript process would serve React assets built with Vite, the Express API, Genie and the official MCP SDK. The [contract](docs/REQUIREMENTS.md) names only two paths. Further routes await clarification. Seed from the [audited JSON files](docs/DATASET_NOTES.md) using original IDs, integer rupees converted to paise, and typed allergen lists.
 
 ```text
 React chat, trace, cart  <-- fetch stream -->  Genie + LLM provider

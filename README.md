@@ -1,31 +1,62 @@
 # Twiggy Genie
 
-Round 2 · AI Engineer · Build. The planned service lets users search, review and order food through Genie or a remote MCP client.
+India AI Open · AI Engineer · Build
 
-**Planning stage.** No deployment or runnable application yet. Start with the [brief](docs/BRIEF.md), [verification checklist](docs/REQUIREMENTS.md) and [architecture and five-day plan](ARCHITECTURE.md).
+**Local backend only.** There is no public deployment yet. This revision seeds the catalogue, checks database readiness and issues isolated eval tokens. It cannot take an order.
 
 ## Setup
 
-The proposed stack uses Node 20+, TypeScript and SQLite. See [.env.example](.env.example) for proposed local settings. Keep secrets in a local ignored .env file. The [official v1 files](data/twiggy_genie_v1/) are included. Read the [data audit](docs/DATASET_NOTES.md) before importing. Install steps, migrations and start commands are pending.
+Use Node 22+ and npm from the repository root. Tested with Node 25.3.0 on macOS arm64. The pinned SQLite package includes native binaries for supported platforms.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm test
+npm start
+```
+
+The default port is 3000. The first start creates `var/twiggy.sqlite` from the [official v1 dataset](data/twiggy_genie_v1/). Later starts check the catalogue without replacing existing data. See [data caveats](docs/DATASET_NOTES.md).
+
+[.env.example](.env.example) documents the defaults. No local file or secret is required. Set production variables in the host dashboard only. Use one always-on instance, a durable writable volume mounted at `/state`, `NODE_ENV=production`, `DATABASE_PATH=/state/twiggy.sqlite` and the host's assigned `PORT`. The Dockerfile targets Node 24 and runs as user node. Its build has yet to be verified. Ensure the volume is writable by that user.
+
+Configure the host to check `GET /health` before routing traffic. HTTP 200 means the catalogue counts match. Check MCP independently. Verify uptime, backups, restart persistence and plan coverage through 31 January 2027 before submitting.
 
 ## Test access
 
-No test logins issued yet. The planned contract issues fresh tokens through `POST /api/eval/token` for bearer access to `/mcp`. Verified connection steps will follow real-client testing.
+No interactive test logins exist yet. For a fresh test profile run the following locally. The second command prints a temporary credential. Keep it out of logs and screenshots.
+
+```sh
+curl -fsS http://localhost:3000/health
+curl -fsS http://localhost:3000/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Each successful request returns `{"token":"..."}` for a new user. Tokens expire after 24 hours. The [brief](docs/BRIEF.md) requires bearer access to `/mcp`. This revision does not yet accept tokens there.
 
 ## Feature status
 
-| Scope | Status |
+| Scope | Evidence |
 |---|---|
-| Source data · counts, IDs and JSON/CSV agreement | Verified by test |
-| M1–M2 · Profiles and commerce | Not started |
-| M3–M5 · MCP, Genie and safeguards | Not started |
-| M6 · Official evaluations | Not started |
-| Deployment and optional features | Not started |
+| Source catalogue and automatic seed | Verified by test, including all 3,120 IDs across two starts |
+| Health and eval token issuance | Working locally, checked over HTTP |
+| M1 interactive accounts, M2 search, carts and orders | Not started |
+| M3 MCP tools and authenticated calls | Not started. The deployment probe received 404 |
+| M4 Genie and M5 ordering guardrails | Not started |
+| M6 official evals | Not started |
+| Public deployment, incognito, Inspector, uptime | Unverified |
+| Optional and bonus work | Not started |
 
-## Evaluations
+See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md).
 
-No agent runs yet. Report success, constraint violations, average tool calls, latency and cost across at least 25 official intents.
+## Verification and eval results
+
+Two Vitest tests passed locally. No official intents have run (0 of 40). Success, violations, average calls, latency and cost are unmeasured. There is no eval runner yet.
+
+`npm run check:deployment -- http://localhost:3000` checks anonymous MCP rejection first, then health, two fresh tokens, SDK initialization and all eight typed tool names. Use an HTTPS origin for a deployed service. This probe fails today at the first check. It cannot establish long-term uptime or replace a manual Inspector session and full eval run.
+
+To repeat the history scan with Gitleaks 8.30.1 run `gitleaks git --log-opts="--all --full-history" --redact .` from a complete clone.
 
 ## AI usage log
 
-21 Dec 2026 · Codex extracted requirements from owner-supplied materials, checked public rules and drafted the design and verification plan. Codex also verified the supplied dataset and identified inconsistencies in spice values and sample requests. See [AI usage](docs/AI_USAGE.md) and [decisions](docs/DECISIONS.md).
+On 21 December 2026 Codex extracted requirements, audited the supplied dataset, wrote the startup service and deployment probe, tested restarts and scanned Git history. The owner supplied the brief, catalogue and planning guidance. See [AI usage](docs/AI_USAGE.md) and [decisions](docs/DECISIONS.md).
