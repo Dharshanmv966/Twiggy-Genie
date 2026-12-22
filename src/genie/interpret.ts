@@ -10,6 +10,8 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
   const count = lower.match(/^make (?:that|it) (one|two|three|\d{1,2})[.!]?$/)
   if (count)
     return { action: 'set', quantity: Number(count[1]) || ['', 'one', 'two', 'three'].indexOf(count[1]) }
+  const explicit = lower.match(/^(?:add |order )?(d[0-9]{4})[.!]?$/)
+  if (explicit) return { action: 'add', dish_id: explicit[1].toUpperCase() }
   emit({ progress: 'Reading your request' })
   const p = intent.parse(await model(text))
   emit({ model: process.env.GENIE_MODEL })

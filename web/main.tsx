@@ -75,6 +75,8 @@ function App() {
     try {
       await stream('', state.current, false, (e) => {
         if (e.cart) setCart(e.cart)
+        if (e.order) setOrder(e.order)
+        if (e.done) save(e.state)
       })
     } catch {
       save()

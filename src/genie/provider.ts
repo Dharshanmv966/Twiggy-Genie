@@ -68,7 +68,12 @@ export async function requestPlan(
           toolConfig: { functionCallingConfig: { mode: 'ANY' } },
         }),
       },
-    )
+    ).catch(() => undefined)
+    if (!response) {
+      if (attempt) break
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      continue
+    }
     if (response.status === 429) {
       const seconds = Number(response.headers.get('retry-after') || 1)
       if (attempt || seconds > 3)
@@ -78,12 +83,22 @@ export async function requestPlan(
       await new Promise((r) => setTimeout(r, Math.max(1000, seconds * 1000)))
       continue
     }
-    if (!response.ok) break
+    if (!response.ok) {
+      console.warn('Gemini HTTP status', response.status)
+      if (!attempt && response.status >= 500) {
+        await new Promise((resolve) => setTimeout(resolve, 900))
+        continue
+      }
+      break
+    }
     const parts = (await response.json()).candidates?.[0]?.content?.parts
     const calls = parts?.filter((p: { functionCall?: unknown }) => p.functionCall)
-    if (calls?.length === 1 && calls[0].functionCall.name === 'interpret')
-      return intent.parse(calls[0].functionCall.args)
-    break
+    if (calls?.length === 1 && calls[0].functionCall.name === 'interpret') {
+      const parsed = intent.safeParse(calls[0].functionCall.args)
+      if (parsed.success) return parsed.data
+    }
+    console.warn('Gemini returned no single valid food plan')
+    if (!attempt) await new Promise((resolve) => setTimeout(resolve, 500))
   }
   throw new ModelError('Gemini could not interpret that request. Please try again.')
 }

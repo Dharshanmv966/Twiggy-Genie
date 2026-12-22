@@ -65,7 +65,7 @@ test('Gemini never receives catalogue prose and cannot authorize checkout', asyn
 test('edits are atomic and never start a different cart', async () => {
   const chat = await session()
   plan.mockResolvedValueOnce({ action: 'add', dish_id: 'D0604' })
-  expect((await chat('add D0604')).cart.items[0].id).toBe('D0604')
+  expect((await chat('add one D0604')).cart.items[0].id).toBe('D0604')
   expect((await chat('make it two')).cart.items[0].quantity).toBe(2)
   const swap = await chat('swap the paneer for something less spicy')
   expect(swap.cart.items[0].spice_level).toBeLessThan(3)
@@ -80,7 +80,7 @@ test('refuse traps and clarify unknown, duplicate and impossible requests exactl
     ['from Spice House 7', { restaurant: 'Spice House 7' }],
     ['Kadai Paneer', { dish: 'Kadai Paneer' }],
     ['under 1', { budget: 1 }],
-    ['D0010', { dish_id: 'D0010' }],
+    ['please add D0010', { dish_id: 'D0010' }],
   ] as const) {
     plan.mockResolvedValueOnce({ action: 'add', ...args })
     const a = await chat(message)
@@ -109,4 +109,24 @@ test('a rate limit is retried once then explained', async () => {
   const mock = vi.fn().mockImplementation(async () => new Response('{}', { status: 429 }))
   await expect(requestPlan('a meal', mock, 'test', 'test')).rejects.toThrow(/busy|limit/i)
   expect(mock).toHaveBeenCalledTimes(2)
+})
+test('transient model failure retries before any tool mutation', async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    .mockResolvedValueOnce(
+      Response.json({
+        candidates: [
+          {
+            content: {
+              parts: [
+                { functionCall: { name: 'interpret', args: { action: 'add', dish_id: 'D0604' } } },
+              ],
+            },
+          },
+        ],
+      }),
+    )
+  expect((await requestPlan('one D0604', send, 'test', 'test')).dish_id).toBe('D0604')
+  expect(send).toHaveBeenCalledTimes(2)
 })

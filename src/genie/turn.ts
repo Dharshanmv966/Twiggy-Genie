@@ -41,6 +41,7 @@ function merge(old: Limits, p: Plan): Limits {
 
 export async function turn(text: string, previous: State, call: Call, model: Provider, emit: Emit) {
   let cart = await call('view_cart')
+  emit({ cart })
   const state: State = { orderId: previous.orderId, limits: previous.limits }
   function finish(reply: string, order?: Order) {
     return { reply, cart, state, order }
@@ -77,7 +78,11 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
     )
   }
   try {
-    if (!text) return finish('')
+    if (!text)
+      return finish(
+        '',
+        state.orderId ? await call('track_order', { order_id: state.orderId }) : undefined,
+      )
     if (/^yes[.!]?$/i.test(text)) {
       if (!previous.preview)
         return finish('There is no active preview. Ask for a preview before confirming.')
