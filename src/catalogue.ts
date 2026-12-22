@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { allergen, allergens, diet, rupees, type Profile } from './auth.js'
+import { Problem, allergen, allergens, diet, rupees, type Profile } from './auth.js'
 import { dish, restaurant, type SQL } from './db.js'
 
 type Point = { lat: number; lng: number }
@@ -33,7 +33,7 @@ export const filters = z.strictObject({
 })
 type Filters = z.infer<typeof filters>
 type Row = { id: string; details: string }
-const storedDish = dish
+export const storedDish = dish
   .omit({ price: true, allergens: true })
   .extend({ price_paise: z.int().nonnegative(), allergens: declarations.nullable().catch(null) })
 
@@ -85,4 +85,10 @@ export async function catalogue(db: SQL, p: Profile, f: Filters = {}) {
     })
     return dishes.length ? [{ ...shop, untrusted_description: description, dishes }] : []
   })
+}
+
+export async function menu(db: SQL, p: Profile, restaurant_id: string) {
+  const result = (await catalogue(db, p, { restaurant_id }))[0]
+  if (!result) throw new Problem('MENU', 'Choose an open restaurant with matching dishes.', 404)
+  return result
 }

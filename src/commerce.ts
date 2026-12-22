@@ -3,7 +3,7 @@ import { Problem, type User } from './auth.js'
 import { catalogue } from './catalogue.js'
 import type { DB, SQL } from './db.js'
 
-const states = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']
+export const states = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const
 type OrderRow = {
   id: string
   placed_at: string
@@ -99,7 +99,7 @@ export function commerce(db: DB, user: User, clock = Date.now, stepSeconds = 60)
       .rows[0] as OrderRow | undefined
     if (!row) throw new Problem('ORDER', 'Check your order ID.', 404)
     const elapsed = Math.max(0, clock() - Date.parse(row.placed_at))
-    const status = row.cancelled_at
+    const status: (typeof states)[number] | 'CANCELLED' = row.cancelled_at
       ? 'CANCELLED'
       : states[Math.min(4, Math.floor(elapsed / (row.step_seconds * 1000)))]
     return {
@@ -107,7 +107,7 @@ export function commerce(db: DB, user: User, clock = Date.now, stepSeconds = 60)
       status,
       placed_at: row.placed_at,
       quote: JSON.parse(row.quote) as Awaited<ReturnType<typeof cart>>,
-    }
+    } as const
   }
   async function place(id: string, ack = false, key?: string) {
     const orderId = await change(async (tx) => {

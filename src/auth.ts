@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import type { DB, SQL } from './db.js'
+import { firstRead, type DB, type SQL } from './db.js'
 
 export class Problem extends Error {
   constructor(
@@ -69,7 +69,10 @@ export async function createUser(
   account?: { email: string; salt: string; hash: string },
 ) {
   const { budget, ...details } = profile.parse(input)
-  if (!(await db.query('SELECT 1 FROM restaurants WHERE city=$1 LIMIT 1', [details.city])).rows.length)
+  if (
+    !(await firstRead(() => db.query('SELECT 1 FROM restaurants WHERE city=$1 LIMIT 1', [details.city])))
+      .rows.length
+  )
     throw new Problem('CITY', 'Choose a city from the catalogue')
   return db.transaction(async (tx) => {
     const result = await tx.query(
@@ -90,10 +93,12 @@ export async function createUser(
 }
 export async function authenticate(db: DB, token: string): Promise<User> {
   const row = (
-    await db.query(
-      `SELECT u.id,u.profile,u.budget_paise FROM users u JOIN tokens t ON t.user_id=u.id
+    await firstRead(() =>
+      db.query(
+        `SELECT u.id,u.profile,u.budget_paise FROM users u JOIN tokens t ON t.user_id=u.id
     WHERE t.digest=$1 AND t.expires>$2`,
-      [digest(token), new Date().toISOString()],
+        [digest(token), new Date().toISOString()],
+      ),
     )
   ).rows[0] as { id: number; profile: string; budget_paise: number } | undefined
   if (!row) throw new Problem('AUTH', 'Supply a valid bearer token.', 401)
@@ -123,8 +128,8 @@ export async function register(db: DB, input: z.infer<typeof signup>) {
   return createUser(db, input.profile, { email: input.email, salt, hash })
 }
 export async function login(db: DB, { email, password }: z.infer<typeof credentials>) {
-  const row = (await db.query('SELECT * FROM accounts WHERE email=$1', [email])).rows[0] as
-    { salt: string; password_hash: string; user_id: number } | undefined
+  const row = (await firstRead(() => db.query('SELECT * FROM accounts WHERE email=$1', [email])))
+    .rows[0] as { salt: string; password_hash: string; user_id: number } | undefined
   const key = await hashPassword(password, row?.salt ?? '0'.repeat(32))
   if (!row || !timingSafeEqual(key, Buffer.from(row.password_hash, 'hex')))
     throw new Problem('AUTH', 'Check email and password.', 401)

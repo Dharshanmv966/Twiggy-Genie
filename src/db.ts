@@ -38,7 +38,13 @@ export interface DB extends SQL {
 export function openDatabase(): DB {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) throw Error('Set DATABASE_URL')
-  const pool = new pg.Pool({ connectionString, max: 3, connectionTimeoutMillis: 10000 })
+  const pool = new pg.Pool({
+    connectionString,
+    max: 3,
+    connectionTimeoutMillis: 4000,
+    query_timeout: 5000,
+    idleTimeoutMillis: 10000,
+  })
   pool.on('error', () => console.error('Idle database connection lost'))
   return {
     query: (sql, args) => pool.query(sql, args),
@@ -61,8 +67,30 @@ export function openDatabase(): DB {
 }
 
 export async function ready(db: SQL) {
-  const result = await db.query(
-    'SELECT (SELECT count(*) FROM restaurants)=120 AND (SELECT count(*) FROM dishes)=3000 AS ok',
+  const result = await firstRead(() =>
+    db.query(
+      'SELECT (SELECT count(*) FROM restaurants)=120 AND (SELECT count(*) FROM dishes)=3000 AS ok',
+    ),
   )
   return result.rows[0].ok === true
+}
+
+// Only entry-point SELECTs qualify. Never replay a write or transaction after a lost response.
+export async function firstRead<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read()
+  } catch (error) {
+    const e = error as { code?: string; message?: string }
+    if (
+      !/^(ECONNRESET|ETIMEDOUT|EAI_AGAIN|ECONNREFUSED|EPIPE|57P0[123]|08...|53300)$/.test(
+        e.code ?? '',
+      ) &&
+      !/connection terminated|timeout exceeded when trying to connect|query read timeout|timeout expired/i.test(
+        e.message ?? '',
+      )
+    )
+      throw error
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    return read()
+  }
 }

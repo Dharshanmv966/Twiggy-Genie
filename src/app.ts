@@ -12,19 +12,15 @@ import {
   register,
   signup,
 } from './auth.js'
-import { filters, catalogue } from './catalogue.js'
+import { filters, catalogue, menu } from './catalogue.js'
 import { commerce } from './commerce.js'
 
 const line = z.strictObject({ dish_id: dish.shape.id, quantity: z.int().min(0).max(99) })
-const placement = z.strictObject({
-  confirmation_id: z.uuid(),
-  confirmed: z.literal(true),
-  second_ack: z.boolean().optional(),
-  idempotency_key: z.string().trim().min(1).max(128).optional(),
-})
+import { placement } from './placement.js'
+import { mcp } from './mcp.js'
 const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof Problem)
-    return res.status(err.status).json({ code: err.code, message: err.message })
+    return res.status(err.status).json({ code: err.code, message: err.message, next_step: err.message })
   if (err instanceof z.ZodError)
     return res.status(400).json({
       code: 'INPUT',
@@ -65,21 +61,22 @@ export function app(db: DB) {
   api.post('/api/login', attempts, async (req, res) => {
     res.json({ token: await login(db, credentials.parse(req.body)) })
   })
-  api.use('/api', async (req, res, next) => {
+  api.use(['/api', '/mcp'], async (req, res, next) => {
     const token = /^Bearer ([\w-]+)$/i.exec(req.headers.authorization ?? '')?.[1]
+    if (!token) throw new Problem('AUTH', 'Supply a valid bearer token.', 401)
     res.locals.user = await authenticate(db, token ?? '')
     res.locals.shop = commerce(db, res.locals.user, Date.now, step)
     next()
   })
+  api.post('/mcp', mcp(db))
+  api.all('/mcp', (_req, res) => res.set('Allow', 'POST').status(405).end())
   api.get('/api/profile', async (_req, res) => res.json(res.locals.user.profile))
   api.post('/api/restaurants/search', async (req, res) => {
     res.json(await catalogue(db, res.locals.user.profile, filters.parse(req.body)))
   })
   api.get('/api/restaurants/:id/menu', async (req, res) => {
     const restaurant_id = restaurant.shape.id.parse(req.params.id)
-    const menu = (await catalogue(db, res.locals.user.profile, { restaurant_id }))[0]
-    if (!menu) throw new Problem('MENU', 'Choose an open restaurant with matching dishes.', 404)
-    res.json(menu)
+    res.json(await menu(db, res.locals.user.profile, restaurant_id))
   })
   api.get('/api/cart', async (_req, res) => res.json(await res.locals.shop.cart()))
   api.put('/api/cart', async (req, res) => {
