@@ -1,0 +1,17 @@
+name: Live Genie conversations
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  conversations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run check:genie -- https://twiggy-genie-nine-phi.vercel.app
