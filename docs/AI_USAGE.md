@@ -32,3 +32,9 @@ The owner supplied Claude’s revised playbook and approved defining missing RES
 Vitest passed in a temporary copy with a test profile whose allergen array TypeScript inferred too broadly. Explicit profile typing fixed the build. Review also caught that an early second acknowledgement could advance prompt state. It now fails without advancing, covered by a repeated early attempt. Offloaded macOS dependencies stalled workspace runs. A clean install restored the build and test suite.
 
 Nine tests passed locally. Real curl requests against the local server returned D0618 at 27,200 paise and 27 minutes, placed an order, rejected reuse with PREVIEW and cancelled it. HTTP tests covered two users and login after restart. No agent evals or live checks ran.
+
+## 2026-12-22 · Codex · Prompt 2 database prerequisite
+
+The owner selected free Neon and Vercel Hobby and reserved Neon setup and secret entry. Codex pushed the two pending commits, checked both refs, migrated the REST services to pg, adapted nine tests to PGlite and added a reseed and competing checkout test.
+
+An initial query conversion misplaced two closing brackets. TypeScript caught it. After correction, a clean npm ci in a temporary copy avoided offloaded workspace dependencies. The build and 10 tests passed. Codex ran the seed twice against temporary PostgreSQL 19, then used curl and Node fetch on the local server. Health was true. D0604 cost 27,200 paise with a 30-minute ETA. Concurrent submissions produced PLACED and PREVIEW. The other user had an empty cart and got HTTP 404 on tracking. No Neon, MCP, Inspector or live verification yet.

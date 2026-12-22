@@ -3,15 +3,12 @@
 ## Running locally
 
 ```text
-Official JSON → Zod → SQLite migration and seed → catalogue count check → listen
-                      ↑                                      |
-                      |                                      v
-                SQLite on disk ← commerce ← authenticated REST routes
-                             ↑
-             Express → health, signup, login and eval tokens
+Official JSON → Zod → one-off migration and seed → PostgreSQL
+                                                      ↑
+Express → bearer authentication → commerce → pg connection pool
 ```
 
-[Startup](src/server.ts) opens one SQLite file before accepting traffic. [Migration 1](src/db.ts) creates tables, imports the catalogue and sets SQLite user_version in a single immediate transaction. A failed import rolls back. Subsequent starts preserve existing data. Unsupported versions and wrong counts stop startup. WAL files must share the database volume. A readiness probe checks counts, so it cannot detect every possible corruption or validate MCP.
+The [seed command](scripts/migrate.ts) takes a transaction-scoped advisory lock, applies the [schema](migrations/001_commerce.sql) and imports all rows before recording version 1. A failure rolls back. Repeating it validates the schema version and catalogue counts. [Startup](src/server.ts) opens a pool without importing files. Health returns 503 on unavailable storage or incorrect counts.
 
 | Table | Stored data |
 |---|---|
@@ -24,9 +21,9 @@ Official JSON → Zod → SQLite migration and seed → catalogue count check �
 | previews | One random ID per owner, exact quote, expiry and second approval prompt state |
 | orders | UUID, owner, immutable quote, confirmation, optional per-user retry key, placement time, step duration and cancellation time |
 
-Migration 2 adds these last four tables without changing existing profiles. [Auth](src/auth.ts) resolves each token to a user before commerce operations. [Catalogue](src/catalogue.ts) intersects profile rules with request filters. [Commerce](src/commerce.ts) calculates the cart from current prices and compares the full quote again on placement. An immediate SQLite transaction consumes the preview, creates the order and clears the owner's cart together. Rejected cart edits roll back. A client must collect consent honestly. A server cannot prove what a human saw from a bearer request alone.
+[Auth](src/auth.ts) resolves each token to a user before commerce operations. [Catalogue](src/catalogue.ts) intersects profile rules with request filters. [Commerce](src/commerce.ts) calculates the cart from current prices and compares the full quote again on placement. A PostgreSQL transaction holding a lock on the owner row consumes the preview, creates the order and clears the owner's cart together. Rejected cart edits roll back. A client must collect consent honestly. A server cannot prove what a human saw from a bearer request alone.
 
-[Express](src/app.ts) limits JSON bodies and request rates. It validates profile inputs and city membership, then writes the user and token digest atomically. Credential validation on MCP calls and expired record cleanup are still pending. JSON keeps the import small but requires explicit validation and filtering when read. SQLite avoids a separate database service but requires a persistent disk and a single writer. The current server must not use ephemeral function storage.
+[Express](src/app.ts) limits JSON bodies and request rates. It validates profile inputs and city membership, then writes the user and token digest atomically. Credential validation on MCP calls and expired record cleanup are still pending. JSON keeps the import small but requires explicit validation and filtering when read. PGlite runs SQL locally for tests. Its single connection cannot reproduce concurrent network transactions, so the checkout race was also exercised on PostgreSQL 19.
 
 ## Planned ordering system
 
@@ -43,7 +40,7 @@ Commerce HTTP handlers ------------------------+
                                                v
                                    Shared commerce functions
                                                |
-POST /api/eval/token --> identity service --> SQLite on persistent disk
+POST /api/eval/token --> identity service --> Neon Postgres
 ```
 
 ## Identity and storage
@@ -63,7 +60,8 @@ POST /api/eval/token --> identity service --> SQLite on persistent disk
 
 ## Deployment and trade-offs
 
-Use one always-on HTTPS instance with a mounted persistent volume through 31 January 2027. Migrate and seed on boot. Verify stream forwarding, restarts, backups and restore before submission. A single SQLite writer keeps placement atomic and easy to explain but limits concurrency and horizontal scaling. If the host only offers ephemeral disk, use persistent Postgres before going live. Host, funding and model are undecided.
+Target Vercel Hobby and Neon Free. Stateless functions share persistent PostgreSQL data. Each instance limits its pool to three connections. Rate limits currently apply per instance. Idle database compute may suspend and functions can cold start. Verify first-request latency, streaming durations and free quotas through 31 January 2027. No worker advances orders.
+
 
 ## Five-day plan (IST)
 

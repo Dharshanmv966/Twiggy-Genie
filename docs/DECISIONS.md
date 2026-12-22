@@ -33,3 +33,11 @@ Use the project default of one Node process and a persistent SQLite volume for l
 10. Permit cancellation while PLACED or ACCEPTED only. Persist cancellation so elapsed time cannot undo it.
 
 The owner approved defining additional routes and inputs. See the [REST reference](../README.md#rest-api). PUT sets absolute quantity so a repeated edit cannot accidentally add another unit. Search filters can narrow a profile but cannot override it. The service serialises password hashing to bound peak memory on a small host. Concurrent login attempts may receive HTTP 429 and should retry.
+
+## 2026-12-22 · Free hosting and durable commerce
+
+The owner's Neon Free and Vercel Hobby decision supersedes the SQLite volume plan. No paid add-ons or credit card. Use pg with a pooled DATABASE_URL in the ignored .env and Vercel environment variables. Keep the real value out of examples, logs and Git. Use PGlite for repeatable tests without network access.
+
+Run npm run seed separately. One transaction applies the schema and imports the official JSON once. Later runs check counts and preserve changes. Start with a fresh catalogue, leaving local SQLite test accounts and orders on disk. The app needs no writable files. A PostgreSQL row lock serialises each user's cart and checkout writes across instances.
+
+Use serverless functions with explicit durations for MCP and streaming when deployed. Keep elapsed-time order status and no background workers. Neon Free may suspend idle compute. Measure a first request after inactivity before making latency claims.

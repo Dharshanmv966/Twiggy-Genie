@@ -6,18 +6,22 @@ India AI Open · AI Engineer · Build
 
 ## Setup
 
-Use Node 22+ and npm from the repository root. Tested with Node 25.3.0 on macOS arm64. The pinned SQLite package includes native binaries for supported platforms.
+Use Node 22.9+ and npm from the repository root. Tests use isolated PGlite databases and require no credentials.
 
 ```sh
 npm ci --ignore-scripts
 npm run build
 npm test
+```
+
+For the server, copy [.env.example](.env.example) to .env if absent. Set DATABASE_URL to a pooled Neon Free PostgreSQL URI. Keep the full SSL parameters. Use Vercel project environment variables for production.
+
+```sh
+npm run seed
 npm start
 ```
 
-The default port is 3000. The first start creates `var/twiggy.sqlite` from the [official v1 dataset](data/twiggy_genie_v1/). Later starts check the catalogue without replacing existing data. See [data caveats](docs/DATASET_NOTES.md).
-
-[.env.example](.env.example) documents the defaults. No local file or secret is required. Set production variables in the host dashboard only. Use one always-on instance, a durable writable volume mounted at `/state`, `NODE_ENV=production`, `DATABASE_PATH=/state/twiggy.sqlite` and the host's assigned `PORT`. The Dockerfile targets Node 24 and runs as user node. Its build has yet to be verified. Ensure the volume is writable by that user.
+Run the seed once per new database. It imports the [official v1 dataset](data/twiggy_genie_v1/) atomically. Repeating it checks counts and leaves existing data intact. See [data caveats](docs/DATASET_NOTES.md). The API defaults to port 3000 and needs no writable storage. The earlier SQLite test file is unused.
 
 Configure the host to check `GET /health` before routing traffic. HTTP 200 means the catalogue counts match. Check MCP independently. Verify uptime, backups, restart persistence and plan coverage through 31 January 2027 before submitting.
 
@@ -59,7 +63,7 @@ A preview expires after ten minutes, another preview or any cart change. Repeati
 
 | Scope | Evidence |
 |---|---|
-| Source catalogue and automatic seed | Verified by test, including all 3,120 IDs across two starts |
+| Source catalogue and one-off seed | Verified by test, including all 3,120 IDs across two starts |
 | Health and eval token issuance | Working locally, checked over HTTP |
 | M1 accounts, M2 search, carts and orders | Verified by local REST and service tests |
 | M3 MCP tools and authenticated calls | Not started. The deployment probe received 404 |
@@ -72,7 +76,7 @@ See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md
 
 ## Verification and eval results
 
-Nine Vitest tests passed locally. No official intents have run (0 of 40). Success, violations, average calls, latency and cost are unmeasured. There is no eval runner yet.
+Ten Vitest tests passed locally. No official intents have run (0 of 40). Success, violations, average calls, latency and cost are unmeasured. There is no eval runner yet.
 
 `npm run check:deployment -- http://localhost:3000` checks anonymous MCP rejection first, then health, two fresh tokens, SDK initialization and all eight typed tool names. Use an HTTPS origin for a deployed service. This probe fails today at the first check. It cannot establish long-term uptime or replace a manual Inspector session and full eval run.
 
@@ -81,3 +85,5 @@ To repeat the history scan with Gitleaks 8.30.1 run `gitleaks git --log-opts="--
 ## AI usage log
 
 On 21 December 2026 Codex extracted requirements, audited the supplied dataset, wrote the startup service and deployment probe, tested restarts and scanned Git history. Codex also implemented the commerce service and exercised a simulated order over HTTP. The owner supplied the brief, catalogue and revised planning guidance and authorised the additional API paths. See [AI usage](docs/AI_USAGE.md) and [decisions](docs/DECISIONS.md).
+
+On 22 December Codex migrated the API to PostgreSQL and verified competing checkout requests on local PostgreSQL. Cloud checks remain pending.

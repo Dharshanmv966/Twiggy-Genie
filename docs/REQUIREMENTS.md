@@ -20,7 +20,8 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M1.2 | Save address, diet (veg, non-veg, Jain), allergens and default budget | Mandatory | 10 | Read back after login and restart | Verified by test |
 | M1.3 | Isolate each user's carts and orders | Mandatory | 10 | Two users attempt cross-account read, edit, track and cancel via HTTP (passed) and MCP (pending) | Working locally |
 | DATA | Verify official input files before seeding | Project check | — | [Archive, CSV parity, IDs, joins and counts](DATASET_NOTES.md) | Verified by test |
-| M2.1 | Seed the official six-city catalogue preserving R001–R120 and D0001–D3000 | Mandatory | 15 | [Compare all IDs after two boots](../tests/startup.test.ts) | Verified by test |
+| M2.1 | Seed the official six-city catalogue preserving R001–R120 and D0001–D3000 | Mandatory | 15 | [Compare all IDs after two PostgreSQL seeds](../tests/startup.test.ts) | Verified by test |
+| DB1 | Re-run migration and seed without losing checkout state | Project check | — | PGlite tests and two seed runs on local PostgreSQL 19 | Verified by test |
 | OPS1 | GET /health | Project check | — | HTTP 200 with valid counts and 503 after a deleted dish | Verified by test |
 | OPS2 | POST /api/eval/token issuance only | Project check | — | Two users, distinct tokens and restart persistence. MCP use pending | Working locally |
 | M2.2 | Search by cuisine, veg, price and rating | Mandatory | 15 | Check each filter and their intersection at boundaries | Verified by test |
@@ -80,6 +81,6 @@ One account, one track, original work only. Copied or shared code and impersonat
 ## Open questions
 
 1. How should the grader handle intents 5 and 6 given the [catalogue conflicts](DATASET_NOTES.md)?
-2. Which submission deadline controls? Confirm with contactus@acciojob.com. Which host and model provider will be available for day two?
+2. Which submission deadline controls? Confirm with contactus@acciojob.com. Vercel Hobby and Neon Free selected. Model provider pending.
 
 The owner approved project-defined API inputs. See [REST routes](../README.md#rest-api) and [business rules](DECISIONS.md). All verification so far is local.
