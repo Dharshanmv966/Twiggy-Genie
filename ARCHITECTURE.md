@@ -28,14 +28,26 @@ The [seed command](scripts/migrate.ts) takes a transaction-scoped advisory lock,
 ## Request path
 
 ```text
+React → POST /genie → interpret request → SDK client ┐
+                            ↕ Gemini                ↓
 Inspector / SDK → POST /mcp → bearer middleware → SDK transport → Zod tools ┐
 REST client     → /api/...  → bearer middleware → Express routes           ├→ commerce → Neon
 signup / login / POST /api/eval/token → identity and token service ────────┘
 ```
 
-[The Vercel entry](api/index.ts) shares one pool per function instance. [Express](src/app.ts) resolves the bearer digest and expiry before constructing a user-scoped commerce service. [MCP](src/mcp.ts) creates an official SDK Server and Streamable HTTP transport per request. Responses use JSON and the transport closes with the response. No client needs to return to the same function instance. Genie will use an SDK client when implemented.
+[The Vercel entry](api/index.ts) shares one pool per function instance. [Express](src/app.ts) resolves the bearer digest and expiry before constructing a user-scoped commerce service. [MCP](src/mcp.ts) creates an official SDK Server and Streamable HTTP transport per request. Responses use JSON and the transport closes with the response. No client needs to return to the same function instance. Genie connects as an authenticated SDK client on each turn.
 
 [Tool definitions](src/tools.ts) derive discovery schemas from Zod and parse arguments and successful outputs. Strict inputs exclude owner IDs, addresses and client-supplied prices. Responses include structuredContent and text for compatibility. Tool errors carry a code and next step. Logs record user ID, known tool name, argument count and outcome. Catalogue descriptions appear only as untrusted_description. The server has no instruction interpreter for those fields. A future LLM client still needs its own tests.
+
+## One Genie turn
+
+[React](web/main.tsx) posts a message and signed conversation state to [the streaming route](src/genie/http.ts). Signup, login and demo mode set an HttpOnly, SameSite=Strict cookie, secure in production. The browser never needs to read the bearer credential. A session-bound signature protects the previous quote ID, extra approval flag, limits and recent order ID. The state is readable and must contain no secrets. The chat transcript is in memory. Refresh restores the cart and latest tracked order, and requires a fresh preview before approval.
+
+[The MCP client](src/genie/client.ts) connects to the fixed production origin to prevent forwarding a token to an arbitrary host. A fork needs to change this origin. [The turn handler](src/genie/turn.ts) reads view_cart, routes approvals and common edits directly, and otherwise asks [Gemini](src/genie/provider.ts) for one typed interpret function call. The provider interface accepts only the current message. A new provider needs an adapter and a GENIE_PROVIDER entry. The eight commerce tools remain the only path to shopping data. A provider cannot request place_order. No tool result is passed back to the model.
+
+[The interpreter](src/genie/interpret.ts) tightens explicit amounts, times and exclusions. The model can misread phrasing. The tool layer always enforces the stored profile. Genie passes additional structured limits into the same cart transaction. The preview and explicit human approval remain essential. See [ask or act](docs/DECISIONS.md#ask-or-act).
+
+Tool summaries stream as calls complete. The final reply is assembled from verified data and streamed in text chunks, without a second model pass. Every 15 seconds React makes a short tracking request for the active order. It appends changed statuses in chat until delivery or cancellation. A closed tab stops polling. Order progress still follows elapsed time.
 
 ## One order
 
@@ -47,7 +59,7 @@ signup / login / POST /api/eval/token → identity and token service ───�
 
 ## Deployment and trade-offs
 
-[Vercel Hobby](vercel.json) routes API and MCP traffic to one Node function in Singapore near Neon Free. The shared duration limit is 60 seconds, including any future streaming route in this handler. Streaming chat has yet to be implemented. The static page is separate. Each instance limits its database pool to three connections. Rate limits are per instance. Neither compute service is guaranteed warm.
+[Vercel Hobby](vercel.json) routes API and MCP traffic to one Node function in Singapore near Neon Free. The shared duration limit is 60 seconds. React and its local fonts are bundled by esbuild into static assets. The Node handler serves SSE for each turn. Each instance limits its database pool to three connections. Rate limits are per instance. Neither compute service is guaranteed warm.
 
 [Database access](src/db.ts) allows four seconds to connect and five seconds per query. A transient failure of an initial health, identity or city SELECT gets one more attempt after 200 ms. The retry excludes transactions and token issuance writes. For example, a lost placement response could follow a successful commit. Replaying writes blindly could duplicate an action. The [idle check](scripts/check-idle.ts) measures end-to-end authenticated initialization from outside Vercel.
 

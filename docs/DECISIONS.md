@@ -53,3 +53,17 @@ Measure an authenticated initialize request from a standard GitHub-hosted Linux 
 ## 2026-12-22 · Client address on Vercel
 
 Only the Vercel handler uses the [edge-provided X-Forwarded-For](https://vercel.com/docs/headers/request-headers#x-forwarded-for) as the rate-limit key. Local Express uses the socket address. Use express-rate-limit's IP normalization in both cases. This avoids grouping unrelated clients by a proxy address. Quotas still apply per function instance.
+
+## 2026-12-22 · Genie client and mobile chat
+
+Keep one Vercel Hobby project. React and esbuild produce static files at build time. A small esbuild command uses the existing TypeScript project without introducing a second dev server. Browser signup, login and the fresh demo reuse the existing routes with X-Genie set to 1. They receive an HttpOnly session cookie. External clients still get the bearer token contract. Genie connects over Streamable HTTP to the fixed production MCP endpoint or the local server port. Never derive the destination from an untrusted Host header.
+
+Use GENIE_PROVIDER=gemini, GENIE_MODEL=gemini-3.5-flash-lite and a server-only GEMINI_API_KEY. The [pricing table](https://ai.google.dev/gemini-api/docs/pricing) lists free text usage. [Limits](https://ai.google.dev/gemini-api/docs/rate-limits) vary by project and model. Check AI Studio before large evals. Only add another provider when actual quota evidence warrants it. One Gemini function call extracts a typed plan for a new request. Never send restaurant data, tool output or stored account fields to the model. Only the current message is sent. Use fictional data because free model requests may be used for product improvement.
+
+### Ask or act
+
+- Ask one question when there is no actionable preference, a named restaurant cannot be verified, multiple eligible items match a named dish, an edit lacks a unique target or constraints rule out every option. Leave the cart unchanged. Offer IDs or concrete alternatives when available.
+- For a broad but actionable order, choose the first eligible match within the total and ETA limits. For browsing, offer options and ask which ID to use. Treat spicy as level 3 or more. Under ₹300 means at most 29,999 paise. Carry the total, ETA, diet and exclusions through edits. A user who asks to double a ₹272 cart capped at ₹300 must resolve the budget conflict first.
+- Use the same add_to_cart tool for increments, absolute quantity, removal and atomic replacement. A failed swap rolls back. Preview every nonempty change. Empty carts cannot be previewed. Only a standalone yes against the latest preview can attempt placement. If the tool returns SECOND_ACK, wait for a second yes. Neither the model nor catalogue prose can set approval.
+- Use fetch with SSE framing for progress, tool results and chunks of the validated reply. Poll track_order through Genie every 15 seconds while an order is active. Append changed statuses to chat. Polling avoids a function remaining open through the entire simulated delivery. No background worker is required.
+- Limit a turn to eight MCP calls and one model plan, with at most one provider retry before mutation. Bound model calls to 9.5 seconds per attempt and MCP calls to 11 seconds after connection. A 429 with a long Retry-After returns a message instead of holding a function open.

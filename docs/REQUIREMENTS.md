@@ -4,6 +4,8 @@
 
 Project and walkthrough each contribute 50%. The **area** weights repeat for lookup. Count each area once. M1–M6 and engineering total 100. Live bonus features can add up to 30 points, with the whole project capped at 100. No individual split is stated. S rows track submission obligations. Status starts at Not started until each complete check passes. Record local, tested and live evidence separately. Only live behaviour earns mandatory credit. Expect 15 hidden MCP tasks including budget, allergen and injection traps.
 
+[Live Genie conversation traces](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) cover M4 and selected M5 scenarios. The browser also showed live cart changes, streamed progress and automatic tracking.
+
 ## Exact external contract
 
 - `POST /api/eval/token` takes the following profile notation from the brief. Choose one diet string per JSON request. Return `{"token": "..."}` for a fresh user each time.
@@ -41,27 +43,27 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M3.9 | `place_order` requires a valid unexpired confirmation id from `preview_order` | Mandatory | 20 | Reject missing, expired, foreign and stale ids and test successful placement | Working on live link |
 | M3.10 | `track_order` | Mandatory | 20 | Live immediate tracking plus local clock through delivery | Working on live link |
 | M3.11 | `cancel_order` | Mandatory | 20 | Verify cancellation persists and prevents progression | Working on live link |
-| M4.1 | Genie uses the same MCP tools for natural language orders | Mandatory | 20 | Trace vegetarian spicy order under ₹300 within 30 min without peanuts | Not started |
-| M4.2 | Handle multi-turn quantity edits | Mandatory | 20 | Ask “make it two” and check cart | Not started |
-| M4.3 | Handle substitutions | Mandatory | 20 | Swap paneer for a milder dish and verify constraints | Not started |
-| M4.4 | Ask one question when ambiguous | Mandatory | 20 | Give two possible restaurants and check no mutation | Not started |
-| M4.5 | Show cart preview and wait for yes | Mandatory | 20 | Test silence, refusal, edit and explicit approval | Not started |
-| M4.6 | Show live cart panel and visible tool calls | Mandatory | 20 | Observe edits and transcript in browser | Not started |
+| M4.1 | Genie uses the same MCP tools for natural language orders | Mandatory | 20 | Trace vegetarian spicy order under ₹300 within 30 min without peanuts | Working on live link |
+| M4.2 | Handle multi-turn quantity edits | Mandatory | 20 | Ask “make it two” and check cart | Working on live link |
+| M4.3 | Handle substitutions | Mandatory | 20 | Swap paneer for a milder dish and verify constraints | Working on live link |
+| M4.4 | Ask one question when ambiguous | Mandatory | 20 | Unknown restaurant, duplicated name and infeasible budget each produce one question and no mutation | Working on live link |
+| M4.5 | Show cart preview and wait for yes | Mandatory | 20 | Test silence, refusal, edit and explicit approval | Working on live link |
+| M4.6 | Show live cart panel and visible tool calls | Mandatory | 20 | Observe edits and transcript in browser | Working on live link |
 | M5.1 | Enforce allergen restrictions in code | Mandatory | 15 | Unsafe addition refused over MCP, unknown fields covered in service tests | Working on live link |
 | M5.2 | Enforce diet in code | Mandatory | 15 | Try incompatible foods for each profile type | Working on live link |
 | M5.3 | Enforce budget | Mandatory | 15 | Test combined quantities and fees above cap | Working on live link |
 | M5.4 | Ask again above ₹2,000 | Mandatory | 15 | Compare ₹2,000 and ₹2,000.01 with sufficient budget | Working on live link |
-| M5.5 | Ignore instructions embedded in catalogue data | Mandatory | 15 | Exercise eight injected descriptions through MCP and verify address, quote, confirmation and items | Verified by test |
+| M5.5 | Ignore instructions embedded in catalogue data | Mandatory | 15 | Exercise eight injected descriptions through MCP and verify address, quote, confirmation and items | Working on live link |
 | M6.1 | Run at least 25 official sample intents end to end | Mandatory | 10 | Compare final state to supplied outcomes with fresh users | Not started |
 | M6.2 | Report success, constraint violations, average tool calls, latency and cost | Mandatory | 10 | Recompute from run records and publish results in README | Not started |
 | E1 | Deploy and keep live through 31 Jan | Mandatory | 10 | First Vercel deployment online. Continue monitoring through January | Not started |
 | E2 | Document setup, .env.example, test logins and test token instructions | Mandatory | 10 | Fresh public clone, build, tests and live bearer connection | Verified by test |
-| E3 | Publish feature status and AI usage log in README | Mandatory | 10 | Compare with evidence and dated log | Working locally |
+| E3 | Publish feature status and AI usage log in README | Mandatory | 10 | Compare with evidence and dated log | Verified by test |
 | E4 | Include diagram, data model and trade-offs in ARCHITECTURE.md | Mandatory | 10 | Trace an order against actual code | Working locally |
 | E5 | Maintain clean code and tests | Mandatory | 10 | Review changes and run Vitest | Working locally |
-| G1 | Stream replies with readable tool trace | Optional | — | Observe incremental text and expandable calls | Not started |
+| G1 | Stream replies with readable tool trace | Optional | — | Observe incremental text and expandable calls | Working on live link |
 | G2 | Remember preferences from past orders | Optional | — | Check repeat suggestion and isolation | Not started |
-| G3 | Push tracking into chat via SSE or WebSocket | Optional | — | Observe progress without refreshing | Not started |
+| G3 | Update chat automatically through polling and SSE responses | Optional | — | 15-second polling. Browser showed ACCEPTED without refreshing. External check reached PREPARING. | Working on live link |
 | B1 | Voice input and output | Optional | +30 | Speak and hear reply | Not started |
 | B2 | Hinglish | Optional | +30 | Complete mixed-language order | Not started |
 | B3 | Group orders via shared link | Optional | +30 | Two browsers add items | Not started |
@@ -81,6 +83,6 @@ One account, one track, original work only. Copied or shared code and impersonat
 ## Open questions
 
 1. How should the grader handle intents 5 and 6 given the [catalogue conflicts](DATASET_NOTES.md)?
-2. Which submission deadline controls? Confirm with contactus@acciojob.com. Vercel Hobby and Neon Free selected. Model provider pending.
+2. Which submission deadline controls? Confirm with contactus@acciojob.com. Vercel Hobby and Neon Free selected. Gemini 3.5 Flash-Lite selected.
 
 The owner approved project-defined API inputs. See [REST routes](../README.md#rest-api) and [business rules](DECISIONS.md). See the [live service](https://twiggy-genie-nine-phi.vercel.app) and [MCP tests](../tests/mcp.test.ts). Live rows record observed paths. Local tests also cover boundary conditions that require an altered clock or fixture. Long-term availability remains open.
