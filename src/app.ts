@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from 'express'
-import { rateLimit } from 'express-rate-limit'
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
 import { z } from 'zod'
 import { ready, dish, restaurant, type DB } from './db.js'
 import {
@@ -32,7 +32,18 @@ const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
   res.status(500).json({ code: 'INTERNAL', message: 'Please retry shortly.' })
 }
 
-export function app(db: DB) {
+export function app(db: DB, vercel = false) {
+  // Only the deployed entry point sits behind Vercel's managed proxy.
+  function perMinute(limit: number) {
+    return rateLimit({
+      windowMs: 60000,
+      limit,
+      keyGenerator(req) {
+        const edge = vercel ? req.get('x-forwarded-for')?.split(',')[0].trim() : undefined
+        return ipKeyGenerator(edge || req.socket.remoteAddress || 'unknown')
+      },
+    })
+  }
   const step = z.coerce
     .number()
     .int()
@@ -49,12 +60,12 @@ export function app(db: DB) {
     const ok = await ready(db).catch(() => false)
     res.status(ok ? 200 : 503).json({ ok })
   })
-  api.use(rateLimit({ windowMs: 60000, limit: 600 }))
+  api.use(perMinute(600))
   api.use(express.json({ limit: '64kb' }))
-  api.post('/api/eval/token', rateLimit({ windowMs: 60000, limit: 90 }), async (req, res) => {
+  api.post('/api/eval/token', perMinute(90), async (req, res) => {
     res.json({ token: await createUser(db, profile.parse(req.body)) })
   })
-  const attempts = rateLimit({ windowMs: 60000, limit: 12 })
+  const attempts = perMinute(12)
   api.post('/api/signup', attempts, async (req, res) => {
     res.status(201).json({ token: await register(db, signup.parse(req.body)) })
   })
