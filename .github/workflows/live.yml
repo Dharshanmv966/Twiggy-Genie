@@ -1,0 +1,31 @@
+name: Live MCP check
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Production HTTPS origin
+        required: true
+        type: string
+      idle:
+        description: Wait ten minutes before the first authenticated initialization
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      ORIGIN: ${{ inputs.origin }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - if: inputs.idle
+        run: node --import tsx scripts/check-idle.ts "$ORIGIN"
+      - run: npm run check:deployment -- "$ORIGIN"

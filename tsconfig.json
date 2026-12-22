@@ -3,5 +3,5 @@
     "target": "ES2022", "module": "NodeNext", "strict": true,
     "skipLibCheck": true, "outDir": "dist", "rootDir": ".", "types": ["node"]
   },
-  "include": ["src", "tests", "scripts"]
+  "include": ["src", "api", "tests", "scripts"]
 }
