@@ -5,12 +5,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { app } from '../src/app.js'
-import { openDatabase } from '../src/db.js'
+import { openDatabase } from './database.js'
 
 test('HTTP accounts, isolation, confirmation and restart', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'twiggy-http-'))
-  const file = join(dir, 'orders.sqlite')
-  let db = openDatabase(file)
+  const file = join(dir, 'orders.pg')
+  let db = await openDatabase(file)
   let server = app(db).listen(0, '127.0.0.1')
   async function request(
     path: string,
@@ -61,19 +61,19 @@ test('HTTP accounts, isolation, confirmation and restart', async () => {
     await request(path, b, undefined, 404)
     await request(path + '/cancel', b, {}, 404)
     await new Promise<void>((resolve) => server.close(() => resolve()))
-    db.close()
-    db = openDatabase(file)
+    await db.close()
+    db = await openDatabase(file)
     server = app(db).listen(0, '127.0.0.1')
     await once(server, 'listening')
     const again = (await request('login', '', credentials)).token
     expect(await request('profile', again)).toEqual(profile)
     expect((await request(path, again)).quote).toEqual(order.quote)
     expect((await request(path + '/cancel', again, {})).status).toBe('CANCELLED')
-    db.exec("UPDATE tokens SET expires='2000-01-01T00:00:00Z'")
+    await db.query("UPDATE tokens SET expires='2000-01-01T00:00:00Z'")
     await request('profile', again, undefined, 401)
   } finally {
     server.close()
-    db.close()
+    await db.close()
     rmSync(dir, { recursive: true })
   }
 })

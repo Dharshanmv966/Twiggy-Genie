@@ -1,0 +1,16 @@
+CREATE TABLE restaurants(id TEXT PRIMARY KEY, city TEXT NOT NULL, details TEXT NOT NULL);
+CREATE TABLE dishes(id TEXT PRIMARY KEY, restaurant_id TEXT NOT NULL REFERENCES restaurants,
+  price_paise INTEGER NOT NULL, details TEXT NOT NULL);
+CREATE INDEX menu ON dishes(restaurant_id);
+CREATE TABLE users(id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, profile TEXT NOT NULL, budget_paise INTEGER NOT NULL);
+CREATE TABLE tokens(digest TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users, expires TEXT NOT NULL);
+CREATE TABLE accounts(email TEXT PRIMARY KEY, user_id INTEGER UNIQUE NOT NULL REFERENCES users,
+  salt TEXT NOT NULL, password_hash TEXT NOT NULL);
+CREATE TABLE cart(user_id INTEGER NOT NULL REFERENCES users, dish_id TEXT NOT NULL REFERENCES dishes,
+  quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 99), PRIMARY KEY(user_id,dish_id));
+CREATE TABLE previews(user_id INTEGER PRIMARY KEY REFERENCES users, id TEXT UNIQUE NOT NULL,
+  quote TEXT NOT NULL, expires TEXT NOT NULL, prompted INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE orders(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users,
+  quote TEXT NOT NULL, placed_at TEXT NOT NULL, step_seconds INTEGER NOT NULL,
+  cancelled_at TEXT, confirmation TEXT UNIQUE NOT NULL, retry_key TEXT,
+  UNIQUE(user_id,retry_key));

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Problem, type User } from './auth.js'
 import { catalogue } from './catalogue.js'
-import type { DB } from './db.js'
+import type { DB, SQL } from './db.js'
 
 const states = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']
 type OrderRow = {
@@ -17,18 +17,26 @@ type Preview = { quote: string; expires: string; prompted: number }
 export function commerce(db: DB, user: User, clock = Date.now, stepSeconds = 60) {
   const owner = user.id
   const profile = user.profile
-  function lines() {
-    return db
-      .prepare(
-        `SELECT dish_id,quantity,restaurant_id FROM cart JOIN dishes ON dish_id=dishes.id
-      WHERE user_id=? ORDER BY dish_id`,
-      )
-      .all(owner) as { dish_id: string; quantity: number; restaurant_id: string }[]
+  // Lock one user's row across all cart and checkout mutations, even on different instances.
+  function change<T>(fn: (tx: SQL) => Promise<T>) {
+    return db.transaction(async (tx) => {
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [owner])
+      return fn(tx)
+    })
   }
-  function cart() {
-    const rows = lines()
+  async function lines(db: SQL) {
+    return (
+      await db.query(
+        `SELECT dish_id,quantity,restaurant_id FROM cart JOIN dishes ON dish_id=dishes.id
+      WHERE user_id=$1 ORDER BY dish_id`,
+        [owner],
+      )
+    ).rows as { dish_id: string; quantity: number; restaurant_id: string }[]
+  }
+  async function cart(tx: SQL = db) {
+    const rows = await lines(tx)
     const restaurant_id = rows[0]?.restaurant_id ?? null
-    const shop = restaurant_id ? catalogue(db, profile, { restaurant_id })[0] : undefined
+    const shop = restaurant_id ? (await catalogue(tx, profile, { restaurant_id }))[0] : undefined
     const items = rows.map((row) => {
       const item = shop?.dishes.find((d) => d.id === row.dish_id)
       if (!item)
@@ -50,41 +58,45 @@ export function commerce(db: DB, user: User, clock = Date.now, stepSeconds = 60)
       requires_second_ack: total_paise > 200000,
     }
   }
-  const edit = db.transaction((dishId: string, quantity: number, add = false) => {
-    const rows = lines()
-    const line = rows.find((i) => i.dish_id === dishId)
-    if (add) quantity += line?.quantity ?? 0
-    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 99)
-      throw new Problem('QUANTITY', 'Choose 0 to 99.')
-    if (quantity === 0) {
-      if (!line) throw new Problem('MISSING', 'Choose an item already in your cart.', 404)
-      db.prepare('DELETE FROM cart WHERE user_id=? AND dish_id=?').run(owner, dishId)
-    } else {
-      const dish = db.prepare('SELECT restaurant_id FROM dishes WHERE id=?').pluck().get(dishId)
-      if (!dish) throw new Problem('DISH', 'Choose an existing dish.', 404)
-      if (rows.length && rows[0].restaurant_id !== dish)
-        throw new Problem('MIXED', 'Empty the cart before switching restaurants.')
-      db.prepare('INSERT OR REPLACE INTO cart VALUES (?,?,?)').run(owner, dishId, quantity)
-    }
-    db.prepare('DELETE FROM previews WHERE user_id=?').run(owner)
-    return cart()
-  })
-  const preview = db.transaction(() => {
-    const quote = cart()
-    if (!quote.items.length) throw new Problem('EMPTY', 'Add an item before previewing.')
-    const confirmation_id = randomUUID()
-    const expires = new Date(clock() + 600000).toISOString()
-    db.prepare('INSERT OR REPLACE INTO previews(user_id,id,quote,expires) VALUES (?,?,?,?)').run(
-      owner,
-      confirmation_id,
-      JSON.stringify(quote),
-      expires,
-    )
-    return { ...quote, confirmation_id, expires }
-  })
-  function track(id: string) {
-    const row = db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(id, owner) as
-      OrderRow | undefined
+  const edit = (dishId: string, quantity: number, add = false) =>
+    change(async (tx) => {
+      const rows = await lines(tx)
+      const line = rows.find((i) => i.dish_id === dishId)
+      if (add) quantity += line?.quantity ?? 0
+      if (!Number.isInteger(quantity) || quantity < 0 || quantity > 99)
+        throw new Problem('QUANTITY', 'Choose 0 to 99.')
+      if (quantity === 0) {
+        if (!line) throw new Problem('MISSING', 'Choose an item already in your cart.', 404)
+        await tx.query('DELETE FROM cart WHERE user_id=$1 AND dish_id=$2', [owner, dishId])
+      } else {
+        const dish = (await tx.query('SELECT restaurant_id FROM dishes WHERE id=$1', [dishId])).rows[0]
+          ?.restaurant_id
+        if (!dish) throw new Problem('DISH', 'Choose an existing dish.', 404)
+        if (rows.length && rows[0].restaurant_id !== dish)
+          throw new Problem('MIXED', 'Empty the cart before switching restaurants.')
+        await tx.query(
+          'INSERT INTO cart VALUES ($1,$2,$3) ON CONFLICT(user_id,dish_id) DO UPDATE SET quantity=excluded.quantity',
+          [owner, dishId, quantity],
+        )
+      }
+      await tx.query('DELETE FROM previews WHERE user_id=$1', [owner])
+      return cart(tx)
+    })
+  const preview = () =>
+    change(async (tx) => {
+      const quote = await cart(tx)
+      if (!quote.items.length) throw new Problem('EMPTY', 'Add an item before previewing.')
+      const confirmation_id = randomUUID()
+      const expires = new Date(clock() + 600000).toISOString()
+      await tx.query(
+        'INSERT INTO previews(user_id,id,quote,expires) VALUES ($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET id=excluded.id,quote=excluded.quote,expires=excluded.expires,prompted=0',
+        [owner, confirmation_id, JSON.stringify(quote), expires],
+      )
+      return { ...quote, confirmation_id, expires }
+    })
+  async function track(id: string, tx: SQL = db) {
+    const row = (await tx.query('SELECT * FROM orders WHERE id=$1 AND user_id=$2', [id, owner]))
+      .rows[0] as OrderRow | undefined
     if (!row) throw new Problem('ORDER', 'Check your order ID.', 404)
     const elapsed = Math.max(0, clock() - Date.parse(row.placed_at))
     const status = row.cancelled_at
@@ -94,64 +106,68 @@ export function commerce(db: DB, user: User, clock = Date.now, stepSeconds = 60)
       order_id: id,
       status,
       placed_at: row.placed_at,
-      quote: JSON.parse(row.quote) as ReturnType<typeof cart>,
+      quote: JSON.parse(row.quote) as Awaited<ReturnType<typeof cart>>,
     }
   }
-  function place(id: string, ack = false, key?: string) {
-    const orderId = db
-      .transaction(() => {
-        if (key) {
-          const previous = db
-            .prepare('SELECT id,confirmation FROM orders WHERE user_id=? AND retry_key=?')
-            .get(owner, key) as Pick<OrderRow, 'id' | 'confirmation'> | undefined
-          if (previous) {
-            if (previous.confirmation !== id) throw new Problem('RETRY', 'Choose a new idempotency key.')
-            return previous.id
-          }
+  async function place(id: string, ack = false, key?: string) {
+    const orderId = await change(async (tx) => {
+      if (key) {
+        const previous = (
+          await tx.query('SELECT id,confirmation FROM orders WHERE user_id=$1 AND retry_key=$2', [
+            owner,
+            key,
+          ])
+        ).rows[0] as Pick<OrderRow, 'id' | 'confirmation'> | undefined
+        if (previous) {
+          if (previous.confirmation !== id) throw new Problem('RETRY', 'Choose a new idempotency key.')
+          return previous.id
         }
-        const row = db.prepare('SELECT * FROM previews WHERE user_id=? AND id=?').get(owner, id) as
-          Preview | undefined
-        if (!row || Date.parse(row.expires) <= clock() || JSON.stringify(cart()) !== row.quote)
-          throw new Problem('PREVIEW', 'Preview the current cart and confirm again.', 409)
-        if (JSON.parse(row.quote).requires_second_ack && (!row.prompted || !ack)) {
-          if (ack && !row.prompted)
-            throw new Problem('EARLY_ACK', 'Confirm the initial preview first.', 409)
-          db.prepare('UPDATE previews SET prompted=1 WHERE user_id=?').run(owner)
-          return null
-        }
-        const order = randomUUID()
-        db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,NULL,?,?)').run(
-          order,
-          owner,
-          row.quote,
-          new Date(clock()).toISOString(),
-          stepSeconds,
-          id,
-          key ?? null,
-        )
-        db.prepare('DELETE FROM previews WHERE user_id=?').run(owner)
-        db.prepare('DELETE FROM cart WHERE user_id=?').run(owner)
-        return order
-      })
-      .immediate()
+      }
+      const row = (await tx.query('SELECT * FROM previews WHERE user_id=$1 AND id=$2', [owner, id]))
+        .rows[0] as Preview | undefined
+      if (!row || Date.parse(row.expires) <= clock() || JSON.stringify(await cart(tx)) !== row.quote)
+        throw new Problem('PREVIEW', 'Preview the current cart and confirm again.', 409)
+      if (JSON.parse(row.quote).requires_second_ack && (!row.prompted || !ack)) {
+        if (ack && !row.prompted)
+          throw new Problem('EARLY_ACK', 'Confirm the initial preview first.', 409)
+        await tx.query('UPDATE previews SET prompted=1 WHERE user_id=$1', [owner])
+        return null
+      }
+      const order = randomUUID()
+      await tx.query('INSERT INTO orders VALUES ($1,$2,$3,$4,$5,NULL,$6,$7)', [
+        order,
+        owner,
+        row.quote,
+        new Date(clock()).toISOString(),
+        stepSeconds,
+        id,
+        key ?? null,
+      ])
+      await tx.query('DELETE FROM previews WHERE user_id=$1', [owner])
+      await tx.query('DELETE FROM cart WHERE user_id=$1', [owner])
+      return order
+    })
+
     // Commit the prompt before returning an error so a new request can acknowledge it.
     if (!orderId) throw new Problem('SECOND_ACK', 'Ask again for explicit approval above ₹2,000.', 409)
     return track(orderId)
   }
-  const cancel = db.transaction((id: string) => {
-    if (!['PLACED', 'ACCEPTED'].includes(track(id).status))
-      throw new Problem('TOO_LATE', 'Only PLACED or ACCEPTED orders can be cancelled.', 409)
-    db.prepare('UPDATE orders SET cancelled_at=? WHERE user_id=? AND id=?').run(
-      new Date(clock()).toISOString(),
-      owner,
-      id,
-    )
-    return track(id)
-  })
-  const clear = db.transaction(() => {
-    db.prepare('DELETE FROM cart WHERE user_id=?').run(owner)
-    db.prepare('DELETE FROM previews WHERE user_id=?').run(owner)
-    return cart()
-  })
+  const cancel = (id: string) =>
+    change(async (tx) => {
+      if (!['PLACED', 'ACCEPTED'].includes((await track(id, tx)).status))
+        throw new Problem('TOO_LATE', 'Only PLACED or ACCEPTED orders can be cancelled.', 409)
+      await tx.query('UPDATE orders SET cancelled_at=$1 WHERE user_id=$2 AND id=$3', [
+        new Date(clock()).toISOString(),
+        owner,
+        id,
+      ])
+      return track(id, tx)
+    })
+  const clear = () =>
+    change(async (tx) => {
+      await tx.query('DELETE FROM cart WHERE user_id=$1', [owner])
+      await tx.query('DELETE FROM previews WHERE user_id=$1', [owner])
+      return cart(tx)
+    })
   return { cart, edit, clear, preview, place, track, cancel }
 }

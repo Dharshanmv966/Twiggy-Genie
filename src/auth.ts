@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import type { DB } from './db.js'
+import type { DB, SQL } from './db.js'
 
 export class Problem extends Error {
   constructor(
@@ -54,49 +54,48 @@ export const credentials = z.strictObject({
 export const signup = credentials.extend({ profile: profile.required({ address: true }) })
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 
-function issue(db: DB, userId: number) {
+async function issue(db: SQL, userId: number) {
   const token = randomBytes(32).toString('base64url')
-  db.prepare('INSERT INTO tokens VALUES (?,?,?)').run(
+  await db.query('INSERT INTO tokens VALUES ($1,$2,$3)', [
     digest(token),
     userId,
     new Date(Date.now() + 86400000).toISOString(),
-  )
+  ])
   return token
 }
-export function createUser(
+export async function createUser(
   db: DB,
   input: Profile,
   account?: { email: string; salt: string; hash: string },
 ) {
   const { budget, ...details } = profile.parse(input)
-  if (!db.prepare('SELECT 1 FROM restaurants WHERE city=?').get(details.city))
+  if (!(await db.query('SELECT 1 FROM restaurants WHERE city=$1 LIMIT 1', [details.city])).rows.length)
     throw new Problem('CITY', 'Choose a city from the catalogue')
-  return db.transaction(() => {
-    if (account && db.prepare('SELECT 1 FROM accounts WHERE email=?').get(account.email))
-      throw new Problem('ACCOUNT', 'Email already registered. Log in instead.', 409)
-    const id = Number(
-      db
-        .prepare('INSERT INTO users(profile,budget_paise) VALUES (?,?)')
-        .run(JSON.stringify(details), Math.round(budget * 100)).lastInsertRowid,
+  return db.transaction(async (tx) => {
+    const result = await tx.query(
+      'INSERT INTO users(profile,budget_paise) VALUES ($1,$2) RETURNING id',
+      [JSON.stringify(details), Math.round(budget * 100)],
     )
-    if (account)
-      db.prepare('INSERT INTO accounts VALUES (?,?,?,?)').run(
-        account.email,
-        id,
-        account.salt,
-        account.hash,
+    const id = Number(result.rows[0].id)
+    if (account) {
+      const added = await tx.query(
+        'INSERT INTO accounts VALUES ($1,$2,$3,$4) ON CONFLICT(email) DO NOTHING RETURNING user_id',
+        [account.email, id, account.salt, account.hash],
       )
-    return issue(db, id)
-  })()
+      if (!added.rows.length)
+        throw new Problem('ACCOUNT', 'Email already registered. Log in instead.', 409)
+    }
+    return issue(tx, id)
+  })
 }
-export function authenticate(db: DB, token: string): User {
-  const row = db
-    .prepare(
+export async function authenticate(db: DB, token: string): Promise<User> {
+  const row = (
+    await db.query(
       `SELECT u.id,u.profile,u.budget_paise FROM users u JOIN tokens t ON t.user_id=u.id
-    WHERE t.digest=? AND t.expires>?`,
+    WHERE t.digest=$1 AND t.expires>$2`,
+      [digest(token), new Date().toISOString()],
     )
-    .get(digest(token), new Date().toISOString()) as
-    { id: number; profile: string; budget_paise: number } | undefined
+  ).rows[0] as { id: number; profile: string; budget_paise: number } | undefined
   if (!row) throw new Problem('AUTH', 'Supply a valid bearer token.', 401)
   return {
     id: row.id,
@@ -124,7 +123,7 @@ export async function register(db: DB, input: z.infer<typeof signup>) {
   return createUser(db, input.profile, { email: input.email, salt, hash })
 }
 export async function login(db: DB, { email, password }: z.infer<typeof credentials>) {
-  const row = db.prepare('SELECT * FROM accounts WHERE email=?').get(email) as
+  const row = (await db.query('SELECT * FROM accounts WHERE email=$1', [email])).rows[0] as
     { salt: string; password_hash: string; user_id: number } | undefined
   const key = await hashPassword(password, row?.salt ?? '0'.repeat(32))
   if (!row || !timingSafeEqual(key, Buffer.from(row.password_hash, 'hex')))

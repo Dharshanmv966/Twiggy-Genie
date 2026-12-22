@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
-import { openDatabase } from '../src/db.js'
+import { openDatabase } from './database.js'
 import { app } from '../src/app.js'
 
 test('fresh boot, isolated profiles, restart and incomplete catalogue', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'twiggy-test-'))
-  const file = join(dir, 'db.sqlite')
-  let db = openDatabase(file)
+  const file = join(dir, 'db.pg')
+  let db = await openDatabase(file)
   const server = app(db).listen(0, '127.0.0.1')
   try {
     await once(server, 'listening')
@@ -18,46 +18,61 @@ test('fresh boot, isolated profiles, restart and incomplete catalogue', async ()
     if (!addr || typeof addr === 'string') throw Error('Missing port')
     const url = 'http://127.0.0.1:' + addr.port
     expect((await fetch(url + '/health')).status).toBe(200)
-    const issue = (diet: string) => fetch(url + '/api/eval/token', {
-      method: 'POST', headers: {'content-type':'application/json'},
-      body: JSON.stringify({diet, city:'Bengaluru', allergens:['peanut'], budget:500})
-    })
+    const issue = (diet: string) =>
+      fetch(url + '/api/eval/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ diet, city: 'Bengaluru', allergens: ['peanut'], budget: 500 }),
+      })
     expect((await issue('invalid')).status).toBe(400)
     const a = await (await issue('veg')).json()
     const b = await (await issue('veg')).json()
     expect(a.token).toBeTruthy()
     expect(a.token).not.toEqual(b.token)
-    expect(db.prepare('SELECT count(*) FROM users').pluck().get()).toBe(2)
-    expect(db.prepare('SELECT price_paise FROM dishes WHERE id=?').pluck().get('D0001')).toBe(34300)
-    db.exec("BEGIN; DELETE FROM dishes WHERE id='D0001'")
-    expect((await fetch(url + '/health')).status).toBe(503)
-    db.exec("ROLLBACK")
-    db.close()
-    db = openDatabase(file)
-    expect(db.prepare('SELECT count(*) FROM users').pluck().get()).toBe(2)
-    expect(db.prepare('SELECT count(*) FROM dishes').pluck().get()).toBe(3000)
-    db.exec("DELETE FROM dishes WHERE id='D0001'")
-    db.close()
-    expect(() => openDatabase(file)).toThrow(/catalogue/)
+    expect((await db.query('SELECT count(*)::int AS n FROM users')).rows[0].n).toBe(2)
+    expect(
+      (await db.query('SELECT price_paise FROM dishes WHERE id=$1', ['D0001'])).rows[0].price_paise,
+    ).toBe(34300)
+    await db.close()
+    db = await openDatabase(file)
+    expect((await db.query('SELECT count(*)::int AS n FROM users')).rows[0].n).toBe(2)
+    expect((await db.query('SELECT count(*)::int AS n FROM dishes')).rows[0].n).toBe(3000)
+    await db.query("DELETE FROM dishes WHERE id='D0001'")
+    const broken = app(db).listen(0, '127.0.0.1')
+    await once(broken, 'listening')
+    const port = (broken.address() as import('node:net').AddressInfo).port
+    try {
+      expect((await fetch('http://127.0.0.1:' + port + '/health')).status).toBe(503)
+    } finally {
+      broken.close()
+    }
+    await db.close()
+    await expect(openDatabase(file)).rejects.toThrow(/catalogue/)
   } finally {
     server.close()
-    if (db.open) db.close()
-    rmSync(dir, {recursive:true})
+    rmSync(dir, { recursive: true })
   }
 })
 
-test('all catalogue IDs survive repeated startup', () => {
+test('all catalogue IDs survive repeated startup', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'twiggy-ids-'))
   try {
     for (let pass = 0; pass < 2; pass++) {
-      const db = openDatabase(join(dir, 'db.sqlite'))
+      const db = await openDatabase(join(dir, 'db.pg'))
       try {
         for (const table of ['restaurants', 'dishes']) {
-          const rows: {id:string}[] = JSON.parse(readFileSync('data/twiggy_genie_v1/'+table+'.json','utf8'))
-          expect(db.prepare('SELECT id FROM '+table+' ORDER BY id').pluck().all())
-            .toEqual(rows.map(row => row.id).sort())
+          const rows: { id: string }[] = JSON.parse(
+            readFileSync('data/twiggy_genie_v1/' + table + '.json', 'utf8'),
+          )
+          expect(
+            (await db.query('SELECT id FROM ' + table + ' ORDER BY id')).rows.map((r) => r.id),
+          ).toEqual(rows.map((row) => row.id).sort())
         }
-      } finally { db.close() }
+      } finally {
+        await db.close()
+      }
     }
-  } finally { rmSync(dir, {recursive:true}) }
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
 })
