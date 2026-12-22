@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { dish, restaurant, type DB } from './db.js'
-import { allergen, profile, type User } from './auth.js'
+import { Problem, allergen, profile, type User } from './auth.js'
 import { catalogue, menu, filters, storedDish } from './catalogue.js'
 import { placement } from './placement.js'
 import { states, type commerce } from './commerce.js'
@@ -28,7 +28,13 @@ const order = z.strictObject({
 })
 const byOrder = z.strictObject({ order_id: z.uuid() })
 const empty = z.strictObject({})
-const add = z.strictObject({ dish_id: dish.shape.id, quantity: z.int().min(1).max(99).default(1) })
+const add = z.strictObject({
+  dish_id: dish.shape.id,
+  quantity: z.int().min(0).max(99).default(1),
+  mode: z.enum(['add', 'set']).default('add'),
+  replace_id: dish.shape.id.optional(),
+  limits: filters.pick({ max_price: true, max_eta: true, diet: true, allergens: true }).optional(),
+})
 const search = z.strictObject({ restaurants: shopSchema.array() })
 const preview = cart.extend({ confirmation_id: z.uuid(), expires: z.iso.datetime() })
 
@@ -72,10 +78,13 @@ export function tools(db: DB, user: User, shop: ReturnType<typeof commerce>) {
     ),
     tool(
       'add_to_cart',
-      'Increment one dish_id by quantity (default 1). Use one restaurant. On refusal offer eligible alternatives and ask before substituting. Check view_cart before retrying.',
+      'Increment one dish_id by quantity (default 1). Use mode=set for absolute quantity (0 removes) or replace_id for an atomic swap. limits.max_price caps the whole cart in rupees. Use one restaurant. On refusal offer eligible alternatives and ask before substituting. Check view_cart before retrying.',
       add,
       cart,
-      ({ dish_id, quantity }) => shop.edit(dish_id, quantity, true),
+      ({ dish_id, quantity, mode, replace_id, limits }) => {
+        if (mode === 'add' && !quantity) throw new Problem('QUANTITY', 'Use mode=set to remove a dish.')
+        return shop.edit(dish_id, quantity, mode === 'add', replace_id, limits)
+      },
     ),
     tool(
       'view_cart',

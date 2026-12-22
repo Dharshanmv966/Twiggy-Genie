@@ -1,6 +1,7 @@
+import type { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import { Problem, type User } from './auth.js'
-import { catalogue } from './catalogue.js'
+import { catalogue, eligible, type filters } from './catalogue.js'
 import type { DB, SQL } from './db.js'
 
 export const states = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const
@@ -58,10 +59,21 @@ export function commerce(db: DB, user: User, clock = Date.now, stepSeconds = 60)
       requires_second_ack: total_paise > 200000,
     }
   }
-  const edit = (dishId: string, quantity: number, add = false) =>
+  const edit = (
+    dishId: string,
+    quantity: number,
+    add = false,
+    replace?: string,
+    limits?: z.infer<typeof filters>,
+  ) =>
     change(async (tx) => {
       const rows = await lines(tx)
       const line = rows.find((i) => i.dish_id === dishId)
+      if (replace) {
+        if (!rows.some((i) => i.dish_id === replace) || line || quantity === 0)
+          throw new Problem('MISSING', 'Choose a current item and a different replacement.')
+        await tx.query('DELETE FROM cart WHERE user_id=$1 AND dish_id=$2', [owner, replace])
+      }
       if (add) quantity += line?.quantity ?? 0
       if (!Number.isInteger(quantity) || quantity < 0 || quantity > 99)
         throw new Problem('QUANTITY', 'Choose 0 to 99.')
@@ -80,7 +92,20 @@ export function commerce(db: DB, user: User, clock = Date.now, stepSeconds = 60)
         )
       }
       await tx.query('DELETE FROM previews WHERE user_id=$1', [owner])
-      return cart(tx)
+      const updated = await cart(tx)
+      if (limits && quantity > 0) {
+        if (limits.max_price !== undefined && updated.total_paise > Math.round(limits.max_price * 100))
+          throw new Problem('BUDGET', 'That quantity exceeds your requested budget.')
+        if (
+          updated.eta_minutes > (limits.max_eta ?? Infinity) ||
+          updated.items.some(
+            (item) =>
+              !eligible(item, { diet: limits.diet ?? 'nonveg', allergens: limits.allergens ?? [] }),
+          )
+        )
+          throw new Problem('UNAVAILABLE', 'The cart conflicts with your delivery or dietary limits.')
+      }
+      return updated
     })
   const preview = () =>
     change(async (tx) => {
