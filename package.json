@@ -5,15 +5,21 @@
   "scripts": {
     "check:deployment": "tsx scripts/check-deployment.ts",
     "test": "vitest run --dir tests --testTimeout=30000 --hookTimeout=30000",
-    "build": "tsc",
+    "build": "tsc && esbuild web/main.tsx --bundle --minify --entry-names=app --loader:.woff2=file --outdir=public/assets",
     "start": "node --env-file-if-exists=.env dist/src/server.js",
-    "seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts"
+    "seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts",
+    "check:genie": "tsx scripts/check-genie.ts"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "lucide-react": "^1.95.0",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -21,6 +27,9 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^4.1.12"

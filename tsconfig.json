@@ -1,7 +1,22 @@
 {
   "compilerOptions": {
-    "target": "ES2022", "module": "NodeNext", "strict": true,
-    "skipLibCheck": true, "outDir": "dist", "rootDir": ".", "types": ["node"]
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "outDir": "dist",
+    "rootDir": ".",
+    "types": [
+      "node"
+    ],
+    "jsx": "react-jsx",
+    "allowArbitraryExtensions": true
   },
-  "include": ["src", "api", "tests", "scripts"]
+  "include": [
+    "src",
+    "api",
+    "tests",
+    "scripts",
+    "web"
+  ]
 }
