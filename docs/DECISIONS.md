@@ -41,3 +41,15 @@ The owner's Neon Free and Vercel Hobby decision supersedes the SQLite volume pla
 Run npm run seed separately. One transaction applies the schema and imports the official JSON once. Later runs check counts and preserve changes. Start with a fresh catalogue, leaving local SQLite test accounts and orders on disk. The app needs no writable files. A PostgreSQL row lock serialises each user's cart and checkout writes across instances.
 
 Use serverless functions with explicit durations for MCP and streaming when deployed. Keep elapsed-time order status and no background workers. Neon Free may suspend idle compute. Measure a first request after inactivity before making latency claims.
+
+## 2026-12-22 · Stateless MCP and the first request after idle
+
+Use a request-scoped SDK Server and StreamableHTTPServerTransport with JSON responses. Passing the existing user-scoped commerce object into the tools keeps rules in one place. Use the SDK request handlers to return actionable errors even for invalid arguments. Generate discovery schemas from the same Zod objects used at runtime. MCP additions increment quantity, whereas REST PUT keeps its absolute quantity semantics.
+
+Deploy the GitHub main branch to one Singapore function with a 60-second limit, matching the database region. Keep DATABASE_URL sensitive and production-only. No timer or keep-alive pings. Allow 4 seconds for a connection and 5 seconds per query. Retry only transient failures on the initial read once after 200 ms. Keep the retry outside transactions. Use an idempotency key for a lost checkout response.
+
+Measure an authenticated initialize request from a standard GitHub-hosted Linux runner on the public repo. Create the token before waiting 600 seconds. Count network time and response parsing. Follow with an independent SDK flow. Avoid claiming the sample proves a particular cold-start state.
+
+## 2026-12-22 · Client address on Vercel
+
+Only the Vercel handler uses the [edge-provided X-Forwarded-For](https://vercel.com/docs/headers/request-headers#x-forwarded-for) as the rate-limit key. Local Express uses the socket address. Use express-rate-limit's IP normalization in both cases. This avoids grouping unrelated clients by a proxy address. Quotas still apply per function instance.

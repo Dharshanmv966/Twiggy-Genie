@@ -1,6 +1,6 @@
 # Twiggy Genie architecture
 
-## Running locally
+## Commerce storage
 
 ```text
 Official JSON → Zod → one-off migration and seed → PostgreSQL
@@ -23,45 +23,33 @@ The [seed command](scripts/migrate.ts) takes a transaction-scoped advisory lock,
 
 [Auth](src/auth.ts) resolves each token to a user before commerce operations. [Catalogue](src/catalogue.ts) intersects profile rules with request filters. [Commerce](src/commerce.ts) calculates the cart from current prices and compares the full quote again on placement. A PostgreSQL transaction holding a lock on the owner row consumes the preview, creates the order and clears the owner's cart together. Rejected cart edits roll back. A client must collect consent honestly. A server cannot prove what a human saw from a bearer request alone.
 
-[Express](src/app.ts) limits JSON bodies and request rates. It validates profile inputs and city membership, then writes the user and token digest atomically. Credential validation on MCP calls and expired record cleanup are still pending. JSON keeps the import small but requires explicit validation and filtering when read. PGlite runs SQL locally for tests. Its single connection cannot reproduce concurrent network transactions, so the checkout race was also exercised on PostgreSQL 19.
+[Express](src/app.ts) limits JSON bodies and request rates. It validates profile inputs and city membership, then writes the user and token digest atomically. The same bearer middleware validates REST and MCP credentials. Expired credentials are refused. Expired record cleanup remains pending. JSON keeps the import small but requires explicit validation and filtering when read. PGlite runs SQL locally for tests. Its single connection cannot reproduce concurrent network transactions, so the checkout race was also exercised on PostgreSQL 19.
 
-## Planned ordering system
-
-One Node 22+ TypeScript process would serve React assets built with Vite, the Express API, Genie and the official MCP SDK. The [contract](docs/REQUIREMENTS.md) names only two paths. The [REST reference](README.md#rest-api) documents additional project routes. Seed from the [audited JSON files](docs/DATASET_NOTES.md) using original IDs, integer rupees converted to paise, and typed allergen lists.
+## Request path
 
 ```text
-React chat, trace, cart  <-- fetch stream -->  Genie + LLM provider
-                                               | SDK client
-External client -------------------------------+
-                                               v
-                                    /mcp (Streamable HTTP)
-                                               |
-Commerce HTTP handlers ------------------------+
-                                               v
-                                   Shared commerce functions
-                                               |
-POST /api/eval/token --> identity service --> Neon Postgres
+Inspector / SDK → POST /mcp → bearer middleware → SDK transport → Zod tools ┐
+REST client     → /api/...  → bearer middleware → Express routes           ├→ commerce → Neon
+signup / login / POST /api/eval/token → identity and token service ────────┘
 ```
 
-## Identity and storage
+[The Vercel entry](api/index.ts) shares one pool per function instance. [Express](src/app.ts) resolves the bearer digest and expiry before constructing a user-scoped commerce service. [MCP](src/mcp.ts) creates an official SDK Server and Streamable HTTP transport per request. Responses use JSON and the transport closes with the response. No client needs to return to the same function instance. Genie will use an SDK client when implemented.
 
-- Users own profiles, sessions, a versioned cart and orders. Hash passwords with scrypt and individual salts. Store digests of random expiring bearer tokens. Use secure HttpOnly same-site cookies for web sessions, validate origin on writes and keep service credentials server-side. The eval route creates an isolated new profile and token on every request. It cannot select an existing account.
-- Authenticate every MCP request before invoking a tool. Genie passes a scoped user credential through its SDK client. Resolve ownership from authentication and include it in every read and write. Keep MCP transport stateless.
-- Restaurants have dishes. Versioned migrations and repeatable imports preserve user data. Cart lines reference dishes and quantities. Confirmations reference the owner and a snapshot of cart, prices, delivery details, constraints and expiry. Orders preserve item and price snapshots, status times and a unique owner plus idempotency key. Store money as integer paise, durations in minutes and UTC instants in ISO 8601.
-- Limit rates and payloads. Validate with Zod, including tool results. Log user ID, tool, safe argument summary and outcome. Exclude tokens, addresses and raw transcripts.
+[Tool definitions](src/tools.ts) derive discovery schemas from Zod and parse arguments and successful outputs. Strict inputs exclude owner IDs, addresses and client-supplied prices. Responses include structuredContent and text for compatibility. Tool errors carry a code and next step. Logs record user ID, known tool name, argument count and outcome. Catalogue descriptions appear only as untrusted_description. The server has no instruction interpreter for those fields. A future LLM client still needs its own tests.
 
 ## One order
 
-1. Genie asks one focused question if two plausible choices remain. It calls the same tools as external clients. Keep catalogue prose out of instructions and omit unneeded free text from model context.
-2. Search, add, preview and placement enforce profile restrictions and stricter request limits. Reject unknown required diet or allergen evidence and explain the gap. Compute totals with fees and taxes on the server. Check availability, opening hours and ETA from preparation plus distance-based travel. Offer safe alternatives on failure.
-3. Fetch the cart after edits. Preview shows items, constraints, total and ETA. Bind a random expiring ID to that version. Genie waits for explicit approval, then asks again above ₹2,000. Keep approval state outside the model. External client consent semantics remain open.
-4. In one write transaction check for an identical completed retry, validate ownership and expiry, reprice and recheck all constraints, consume the confirmation, save one order and clear that cart version. Reject key reuse with changed inputs. A changed quote requires a new preview.
-5. Derive progress from persisted transition times using a configurable clock. Cancellation stops progression. Genie can push changes by streaming repeated tracking results.
+1. Search intersects the authenticated profile with request filters. Search-only limits such as max_eta are per call. A client should check the final quote against the request. Availability follows is_open. The [decision log](docs/DECISIONS.md) describes the distance estimate and diet rules.
+2. MCP increments a line. REST PUT sets an absolute quantity. Both call the same edit transaction. Invalid edits roll back. Each successful edit removes the previous preview.
+3. Preview stores an exact quote for ten minutes. The client must show it before sending confirmed=true. Above ₹2,000 an initial attempt commits a prompt flag and returns SECOND_ACK. A premature acknowledgement fails.
+4. Placement locks the owner, checks any retry key, rechecks the current quote and consumes the owner-bound confirmation with the order insert and cart clear. Only an identical key and confirmation can retrieve the same existing order.
+5. Tracking reads placed_at and the stored step duration. A persisted cancellation overrides elapsed time. The order needs no worker or timer.
 
 ## Deployment and trade-offs
 
-Target Vercel Hobby and Neon Free. Stateless functions share persistent PostgreSQL data. Each instance limits its pool to three connections. Rate limits currently apply per instance. Idle database compute may suspend and functions can cold start. Verify first-request latency, streaming durations and free quotas through 31 January 2027. No worker advances orders.
+[Vercel Hobby](vercel.json) routes API and MCP traffic to one Node function in Singapore near Neon Free. The shared duration limit is 60 seconds, including any future streaming route in this handler. Streaming chat has yet to be implemented. The static page is separate. Each instance limits its database pool to three connections. Rate limits are per instance. Neither compute service is guaranteed warm.
 
+[Database access](src/db.ts) allows four seconds to connect and five seconds per query. A transient failure of an initial health, identity or city SELECT gets one more attempt after 200 ms. The retry excludes transactions and token issuance writes. For example, a lost placement response could follow a successful commit. Replaying writes blindly could duplicate an action. The [idle check](scripts/check-idle.ts) measures end-to-end authenticated initialization from outside Vercel.
 
 ## Five-day plan (IST)
 
