@@ -1,0 +1,46 @@
+import { intent, type Plan, type Provider } from './provider.js'
+import { allergen } from '../auth.js'
+import type { Emit } from './client.js'
+
+// No tool output, address, profile or history goes to Gemini.
+export async function interpret(text: string, model: Provider, emit: Emit): Promise<Plan> {
+  const lower = text.toLowerCase().trim()
+  if (/^(?:remove (?:it|that)|delete that)[.!]?$/.test(lower)) return { action: 'remove' }
+  if (/^(?:swap|replace).*(less spicy|milder)[.!]?$/.test(lower)) return { action: 'swap' }
+  const count = lower.match(/^make (?:that|it) (one|two|three|\d{1,2})[.!]?$/)
+  if (count)
+    return { action: 'set', quantity: Number(count[1]) || ['', 'one', 'two', 'three'].indexOf(count[1]) }
+  emit({ progress: 'Reading your request' })
+  const p = intent.parse(await model(text))
+  emit({ model: process.env.GENIE_MODEL })
+  // Tighten parsed limits with explicit user language. Never accept an invented ID.
+  const id = text.match(/\bD\d{4}\b/i)?.[0]?.toUpperCase()
+  if (p.dish_id && !id) return { action: 'clarify' }
+  if (id) p.dish_id = id
+  const price = lower.match(
+    /\b(under|below|less than|within|budget(?: of)?|up to)\s*(?:rs\.?|₹|inr)?\s*(\d+(?:\.\d{1,2})?)/,
+  )
+  if (price)
+    p.budget =
+      Math.max(
+        0,
+        Math.round(Number(price[2]) * 100) - (/under|below|less than/.test(price[1]) ? 1 : 0),
+      ) / 100
+  const minutes = lower.match(/(\d+)\s*min/)
+  if (minutes) p.eta = Number(minutes[1])
+  if (/\b(vegetarian|veg)\b/.test(lower) && !/(non[ -]?veg)/.test(lower)) p.diet = 'veg'
+  if (/\bjain\b/.test(lower)) p.diet = 'jain'
+  if (/\bspicy\b/.test(lower) && !/less spicy|not spicy/.test(lower)) p.spicy = true
+  const avoid = new Set(p.allergens)
+  for (const tag of allergen.options) {
+    const label = tag.replace('_', '[ -]?')
+    if (
+      new RegExp(
+        '(?:without|no |avoid|allergic to)\\s*(?:any )?' + label + 's?\\b|' + label + '[ -]free',
+      ).test(lower)
+    )
+      avoid.add(tag)
+  }
+  if (avoid.size) p.allergens = [...avoid]
+  return p
+}

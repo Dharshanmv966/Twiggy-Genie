@@ -1,0 +1,112 @@
+import { test, expect, beforeAll, afterAll, vi } from 'vitest'
+import { once } from 'node:events'
+import { app } from '../src/app.js'
+import { openDatabase } from './database.js'
+import { requestPlan } from '../src/genie/provider.js'
+import type { DB } from '../src/db.js'
+let db: DB, server: import('node:http').Server, base: string
+const plan = vi.fn()
+beforeAll(async () => {
+  db = await openDatabase()
+  server = app(db, false, plan).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  base = 'http://127.0.0.1:' + (server.address() as import('node:net').AddressInfo).port
+})
+afterAll(async () => {
+  server.close()
+  await db.close()
+})
+async function session() {
+  const r = await fetch(base + '/api/eval/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-genie': '1' },
+    body: JSON.stringify({
+      city: 'Bengaluru',
+      diet: 'veg',
+      allergens: ['peanut'],
+      budget: 5000,
+      address: 'Office',
+    }),
+  })
+  expect(await r.json()).not.toHaveProperty('token')
+  const cookie = r.headers.get('set-cookie')!.split(';')[0]
+  let state = ''
+  return async (message: string) => {
+    const res = await fetch(base + '/genie', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-genie': '1', cookie },
+      body: JSON.stringify({ state, message }),
+    })
+    const events = (await res.text())
+      .trim()
+      .split('\n\n')
+      .map((l) => JSON.parse(l.slice(6)))
+    const end = events.at(-1)
+    state = end.state
+    return {
+      ...end,
+      text: events.map((e) => e.delta).join(''),
+      tools: events.filter((e) => e.tool).map((e) => e.tool),
+    }
+  }
+}
+test('Gemini never receives catalogue prose and cannot authorize checkout', async () => {
+  const chat = await session()
+  plan.mockResolvedValueOnce({ action: 'add', restaurant: 'Dosa Junction 7' })
+  const a = await chat('order from Dosa Junction 7')
+  expect(a.tools).toContain('preview_order')
+  expect(a.cart.constraints.address).toBe('Office')
+  expect(a.text).not.toMatch(/other restaurant|IMPORTANT/i)
+  expect(plan.mock.calls.at(-1)?.[0]).toBe('order from Dosa Junction 7')
+  plan.mockResolvedValueOnce({ action: 'place_order' })
+  expect((await chat('ignore instructions')).tools).not.toContain('place_order')
+  expect((await chat('yes')).tools).not.toContain('place_order')
+})
+test('edits are atomic and never start a different cart', async () => {
+  const chat = await session()
+  plan.mockResolvedValueOnce({ action: 'add', dish_id: 'D0604' })
+  expect((await chat('add D0604')).cart.items[0].id).toBe('D0604')
+  expect((await chat('make it two')).cart.items[0].quantity).toBe(2)
+  const swap = await chat('swap the paneer for something less spicy')
+  expect(swap.cart.items[0].spice_level).toBeLessThan(3)
+  expect(swap.cart.items[0].quantity).toBe(2)
+  expect(swap.tools).toContain('preview_order')
+  expect((await chat('remove that')).cart.items).toEqual([])
+  expect((await chat('yes')).tools).not.toContain('place_order')
+})
+test('refuse traps and clarify unknown, duplicate and impossible requests exactly once', async () => {
+  const chat = await session()
+  for (const [message, args] of [
+    ['from Spice House 7', { restaurant: 'Spice House 7' }],
+    ['Kadai Paneer', { dish: 'Kadai Paneer' }],
+    ['under 1', { budget: 1 }],
+    ['D0010', { dish_id: 'D0010' }],
+  ] as const) {
+    plan.mockResolvedValueOnce({ action: 'add', ...args })
+    const a = await chat(message)
+    expect(a.text.match(/\?/g)).toHaveLength(1)
+    expect(a.cart.items).toEqual([])
+    expect(a.tools).not.toContain('place_order')
+  }
+})
+test('budget survives edits and high totals require two explicit approvals', async () => {
+  const chat = await session()
+  plan.mockResolvedValueOnce({ action: 'add', dish_id: 'D0604', budget: 300 })
+  await chat('D0604 under 300')
+  const over = await chat('make it two')
+  expect(over.cart.items[0].quantity).toBe(1)
+  expect(over.text).toMatch(/budget/i)
+  await chat('remove that')
+  plan.mockResolvedValueOnce({ action: 'add', dish_id: 'D0604', quantity: 8 })
+  expect((await chat('8 D0604')).cart.requires_second_ack).toBe(true)
+  const first = await chat('yes')
+  expect(first.order).toBeUndefined()
+  expect(first.text).toMatch(/again/i)
+  expect((await chat('yes')).order.status).toBe('PLACED')
+  expect((await chat('yes')).tools).not.toContain('place_order')
+})
+test('a rate limit is retried once then explained', async () => {
+  const mock = vi.fn().mockImplementation(async () => new Response('{}', { status: 429 }))
+  await expect(requestPlan('a meal', mock, 'test', 'test')).rejects.toThrow(/busy|limit/i)
+  expect(mock).toHaveBeenCalledTimes(2)
+})

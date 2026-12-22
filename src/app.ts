@@ -17,6 +17,8 @@ import { commerce } from './commerce.js'
 
 const line = z.strictObject({ dish_id: dish.shape.id, quantity: z.int().min(0).max(99) })
 import { placement } from './placement.js'
+import { genie, authReply } from './genie/http.js'
+import { provider, type Provider } from './genie/provider.js'
 import { mcp } from './mcp.js'
 const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof Problem)
@@ -32,7 +34,7 @@ const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
   res.status(500).json({ code: 'INTERNAL', message: 'Please retry shortly.' })
 }
 
-export function app(db: DB, vercel = false) {
+export function app(db: DB, vercel = false, model: Provider = provider) {
   // Only the deployed entry point sits behind Vercel's managed proxy.
   function perMinute(limit: number) {
     return rateLimit({
@@ -63,15 +65,21 @@ export function app(db: DB, vercel = false) {
   api.use(perMinute(600))
   api.use(express.json({ limit: '64kb' }))
   api.post('/api/eval/token', perMinute(90), async (req, res) => {
-    res.json({ token: await createUser(db, profile.parse(req.body)) })
+    authReply(req, res, await createUser(db, profile.parse(req.body)), vercel, 200)
   })
   const attempts = perMinute(12)
   api.post('/api/signup', attempts, async (req, res) => {
-    res.status(201).json({ token: await register(db, signup.parse(req.body)) })
+    authReply(req, res, await register(db, signup.parse(req.body)), vercel, 201)
   })
   api.post('/api/login', attempts, async (req, res) => {
-    res.json({ token: await login(db, credentials.parse(req.body)) })
+    authReply(req, res, await login(db, credentials.parse(req.body)), vercel, 200)
   })
+  api.post('/genie', perMinute(50), genie(model, vercel))
+  api.post('/logout', (req, res) => {
+    if (req.get('x-genie') !== '1') return res.sendStatus(403)
+    res.clearCookie('twiggy').sendStatus(204)
+  })
+  if (!vercel) api.use(express.static('public'))
   api.use(['/api', '/mcp'], async (req, res, next) => {
     const token = /^Bearer ([\w-]+)$/i.exec(req.headers.authorization ?? '')?.[1]
     if (!token) throw new Problem('AUTH', 'Supply a valid bearer token.', 401)
