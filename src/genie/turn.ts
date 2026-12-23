@@ -144,6 +144,7 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
         quantity: p.action === 'remove' ? 0 : quantity,
         limits,
       })
+      state.limits = limits
       return await preview()
     }
     const change = async (id: string) => {

@@ -9,7 +9,7 @@ import type { RequestHandler } from 'express'
 import { z } from 'zod'
 import type { DB } from './db.js'
 import { Problem, type User } from './auth.js'
-import { catalogue } from './catalogue.js'
+import { catalogue, filters } from './catalogue.js'
 import { tools } from './tools.js'
 
 function result(data: Record<string, unknown>, isError = false) {
@@ -61,9 +61,12 @@ export function mcp(db: DB): RequestHandler {
         ) {
           const cart = await shop.cart().catch(() => null)
           if (cart) {
+            const limits = filters.parse(args.limits ?? {})
+            const cap = Math.min(user.profile.budget, limits.max_price ?? Infinity)
             const menus = await catalogue(db, user.profile, {
+              ...limits,
               restaurant_id: cart.restaurant_id ?? undefined,
-              max_price: (Math.round(user.profile.budget * 100) - cart.total_paise) / 100,
+              max_price: (Math.round(cap * 100) - cart.total_paise) / 100,
             })
             alternatives.push(...menus.flatMap((m) => m.dishes).slice(0, 3))
           }

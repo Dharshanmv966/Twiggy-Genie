@@ -130,3 +130,10 @@ test('transient model failure retries before any tool mutation', async () => {
   expect((await requestPlan('one D0604', send, 'test', 'test')).dish_id).toBe('D0604')
   expect(send).toHaveBeenCalledTimes(2)
 })
+test('a tighter budget on a quantity edit survives the next turn', async () => {
+  const chat = await session()
+  await chat('D0604')
+  plan.mockResolvedValueOnce({ action: 'set', quantity: 1 })
+  await chat('keep one under 300')
+  expect((await chat('make it two')).cart.total_paise).toBe(27200)
+})

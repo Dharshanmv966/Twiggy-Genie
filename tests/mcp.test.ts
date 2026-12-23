@@ -80,9 +80,9 @@ test('checkout protection, cart ownership, tracking and cancellation', async () 
   await b('preview_order', {}, 'EMPTY')
   await a('get_menu', { restaurant_id: 'R999' }, 'MENU')
   for (const id of ['D0002', 'D0003'])
-    expect((await a('add_to_cart', { dish_id: id }, 'UNAVAILABLE')).alternatives.length).toBeGreaterThan(
-      0,
-    )
+    expect(
+      (await a('add_to_cart', { dish_id: id }, 'UNAVAILABLE')).alternatives.length,
+    ).toBeGreaterThan(0)
   await a('add_to_cart', { dish_id: 'D0001' })
   expect((await b('view_cart')).items).toEqual([])
   const preview = async () => ({
@@ -137,4 +137,10 @@ test('catalogue injections and closed restaurants', async () => {
   const a = client(await user({ ...profile, city: closed.city, diet: 'nonveg', allergens: [] }))
   const dish = (await db.query('SELECT id FROM dishes WHERE restaurant_id=$1', [closed.id])).rows[0]
   await a('add_to_cart', { dish_id: dish.id }, 'UNAVAILABLE')
+})
+test('refusal alternatives respect additional cart limits', async () => {
+  const call = client(await user())
+  const denied = await call('add_to_cart', { dish_id: 'D0001', limits: { max_price: 1 } }, 'BUDGET')
+  expect(denied.alternatives).toEqual([])
+  expect((await call('view_cart')).items).toEqual([])
 })
