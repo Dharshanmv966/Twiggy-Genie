@@ -1,0 +1,21 @@
+name: Production health
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check live service and catalogue
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://twiggy-genie-nine-phi.vercel.app/health
+          status=$(curl --silent --show-error --fail --connect-timeout 8 --max-time 25 \
+            --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' "$url")
+          test "$status" = 200
+          jq -e '.ok == true' "$RUNNER_TEMP/health.json" >/dev/null
+          echo "HTTP 200 and catalogue ready"
