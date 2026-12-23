@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import type { Intent, Row } from './official.js'
 import { score } from './score.js'
-export function report(base: string, intents: Intent[], rows: Row[]) {
+export function report(base: string, intents: Intent[], rows: Row[], suffix = '') {
   const n = rows.length
   const sorted = rows.map((r) => r.ms).sort((a, b) => a - b)
   const pct = (p: number) => sorted[Math.ceil(p * n) - 1]
@@ -74,7 +74,7 @@ export function report(base: string, intents: Intent[], rows: Row[]) {
     '.'
   console.log(summary + '\n' + cost)
   writeFileSync(
-    'docs/EVAL_RESULTS.md',
+    'docs/EVAL_RESULTS' + suffix + '.md',
     `# Official Genie evals
 
 Target ${base} · ${n} of ${intents.length} official intents · ${models.join(', ')}

@@ -74,13 +74,20 @@ async function task(i: Intent): Promise<Row> {
 }
 
 mkdirSync('.eval', { recursive: true })
-const path = '.eval/' + new URL(base).host.replace(':', '-') + '.json'
+// A focused regression run must never overwrite the main benchmark.
+const subset = process.argv.find((s) => s.startsWith('--ids='))?.slice(6)
+const ids = subset?.split(',').map(Number)
+if (ids?.some((id) => !intents.some((i) => i.id === id)))
+  throw new Error('Choose official intent IDs 1–40')
+const suffix = ids ? '-' + ids.join('-') : ''
+const path = '.eval/' + new URL(base).host.replace(':', '-') + suffix + '.json'
 const rows: Row[] =
   existsSync(path) && !process.argv.includes('--fresh')
     ? JSON.parse(readFileSync(path, 'utf8'))
     : []
 console.log(base, rows.length, 'saved tasks')
 for (const i of intents) {
+  if (ids && !ids.includes(i.id)) continue
   if (rows.some((r) => r.id === i.id) || process.argv.includes('--report')) continue
   const start = Date.now()
   for (let attempt = 0; ; attempt++) {
@@ -126,4 +133,4 @@ for (const i of intents) {
   if (process.exitCode) break
   await wait(Math.max(0, 6500 - (Date.now() - start)))
 }
-if (rows.length) report(base, intents, rows)
+if (rows.length) report(base, intents, rows, suffix)
