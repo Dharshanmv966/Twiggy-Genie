@@ -8,7 +8,13 @@ type Limits = {
   diet?: Plan['diet']
   allergens?: Plan['allergens']
 }
-export type State = { preview?: string; ack?: boolean; limits?: Limits; orderId?: string }
+export type State = {
+  selection?: { ids: string[]; quantity: number }
+  preview?: string
+  ack?: boolean
+  limits?: Limits
+  orderId?: string
+}
 const money = (p: number) => '₹' + p / 100
 const norm = (s: string) => s.trim().toLowerCase()
 function choices(items: Dish[]) {
@@ -140,7 +146,11 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       )
     const limits = merge(state.limits ?? {}, p)
     refusalLimits = limits
-    const quantity = p.quantity ?? line?.quantity ?? 1
+    const selectedQuantity =
+      p.dish_id && previous.selection?.ids.includes(p.dish_id)
+        ? previous.selection.quantity
+        : undefined
+    const quantity = p.quantity ?? selectedQuantity ?? line?.quantity ?? 1
     if (line && (p.action === 'remove' || p.action === 'set')) {
       cart = await call('add_to_cart', {
         mode: 'set',
@@ -218,6 +228,7 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       )
     if (p.action === 'search' || (p.dish && !p.dish_id && items.length > 1)) {
       state.limits = limits
+      state.selection = { ids: items.slice(0, 3).map((i) => i.id), quantity }
       return ask(choices(items) + '. Which dish ID should I use?', 'selection', items)
     }
     const remaining =

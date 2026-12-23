@@ -15,7 +15,11 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
     }
   const explicit = lower.match(/^(?:add |order )?(?:([1-9]\d?)\s+)?(d[0-9]{4})[.!]?$/)
   if (explicit)
-    return { action: 'add', quantity: Number(explicit[1] ?? 1), dish_id: explicit[2].toUpperCase() }
+    return {
+      action: 'add',
+      quantity: explicit[1] ? Number(explicit[1]) : undefined,
+      dish_id: explicit[2].toUpperCase(),
+    }
   emit({ progress: 'Reading your request' })
   const p = intent.parse(await model(text, emit))
   emit({ model: process.env.GENIE_MODEL })
@@ -42,6 +46,30 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
   )
     delete p.cuisine
   if (/\b(light|healthy)\b/.test(lower) && !p.dish && !id && !p.cuisine) p.cuisine = 'Healthy'
+  // A model can put a whole dish in cuisine. Only reinterpret a phrase the user supplied.
+  const cuisines = [
+    'south indian',
+    'north indian',
+    'street food',
+    'healthy',
+    'chinese',
+    'biryani',
+    'desserts',
+    'seafood',
+  ]
+  const cuisine = p.cuisine?.trim().toLowerCase()
+  if (
+    cuisine &&
+    !cuisines.includes(cuisine) &&
+    lower.includes(cuisine) &&
+    (!p.dish || cuisine.includes(p.dish.toLowerCase()))
+  ) {
+    p.dish = cuisine
+    delete p.cuisine
+  }
+  const servings = lower.match(/\bfor (one|two|three|[1-9]\d?)\b(?!\s*(?:min|rupees|rs|hours))/)
+  if (servings && !p.quantity)
+    p.quantity = Number(servings[1]) || ['', 'one', 'two', 'three'].indexOf(servings[1])
   const price = lower.match(
     /\b(under|below|less than|within|budget(?: of)?|up to)\s*(?:rs\.?|₹|inr)?\s*(\d+(?:\.\d{1,2})?)/,
   )

@@ -16,7 +16,7 @@ afterAll(async () => {
   server.close()
   await db.close()
 })
-async function session() {
+async function session(overrides = {}) {
   const r = await fetch(base + '/api/eval/token', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-genie': '1' },
@@ -26,6 +26,7 @@ async function session() {
       allergens: ['peanut'],
       budget: 5000,
       address: 'Office',
+      ...overrides,
     }),
   })
   expect(await r.json()).not.toHaveProperty('token')
@@ -157,4 +158,14 @@ test('a selection keeps the budget on the chosen ID', async () => {
   plan.mockResolvedValueOnce({ action: 'search', budget: 300 })
   expect((await chat('show options under 300')).tools).toContain('search_restaurants')
   expect((await chat('D0001')).cart.items).toEqual([])
+})
+test('a qualified dish misclassified as cuisine retains its name and portion count', async () => {
+  const chat = await session({ city: 'Mumbai', diet: 'nonveg', allergens: [] })
+  plan.mockResolvedValueOnce({ action: 'add', cuisine: 'chicken biryani' })
+  const result = await chat('chicken biryani for two')
+  expect(result.text).toContain('Chicken Biryani')
+  expect(result.cart.items).toEqual([])
+  const selected = await chat(result.text.match(/D[0-9]{4}/)[0])
+  expect(selected.cart.items[0].quantity).toBe(2)
+  expect(selected.preview).toBe(true)
 })
