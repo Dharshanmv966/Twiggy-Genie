@@ -35,7 +35,7 @@ npm start
 
 Run the seed once per new database. It imports the [official v1 dataset](data/twiggy_genie_v1/) atomically. Repeating it checks counts and leaves existing data intact. See [data caveats](docs/DATASET_NOTES.md). The API defaults to port 3000 and needs no writable storage. The earlier SQLite test file is unused.
 
-Production deploys from GitHub main. Set DATABASE_URL and GEMINI_API_KEY as Sensitive for Production. Set GENIE_PROVIDER=gemini and GENIE_MODEL=gemini-3.5-flash-lite in both Vercel and your ignored .env. The API tests and mock conversations need no secrets. For real chat use an unbilled Google AI Studio project and put the same Gemini key in .env. Redeploy after setting Vercel variables. Keep secrets out of the browser bundle. A healthy catalogue gives HTTP 200 at /health. An idle database or cold function can add latency. No cron or local server needs to stay running.
+Production deploys from GitHub main. Set DATABASE_URL and GEMINI_API_KEY as Sensitive for Production. Set GENIE_PROVIDER=gemini and GENIE_MODEL=gemini-3.5-flash-lite in both Vercel and your ignored .env. The API tests and mock conversations need no secrets. For real chat use an unbilled Google AI Studio project and put the same Gemini key in .env. Redeploy after setting Vercel variables. Keep secrets out of the browser bundle. A healthy catalogue gives HTTP 200 at /health. An idle database or cold function can add latency. A [scheduled health check](.github/workflows/health.yml) probes the database every ten minutes. It cannot guarantee continuous uptime.
 
 ## Test access
 
@@ -64,6 +64,32 @@ npx --yes @modelcontextprotocol/inspector@2.13.0 --cli "$BASE/mcp" \
   --transport http --method tools/call --tool-name view_cart --header "Authorization: Bearer $TOKEN"
 unset TOKEN
 ```
+
+### Cursor and Claude Desktop
+
+Use a fresh token from Test access. Replace the placeholders locally. Keep client settings outside Git and refresh the token after 24 hours. Only use an existing free client. Inspector needs no assistant subscription.
+
+**Cursor** — Open MCP settings and add the entry to your private user-level mcp.json. Reload tools and call view_cart. See [MCP configuration](https://cursor.com/docs/context/mcp).
+
+```json
+{"mcpServers":{"twiggy":{"url":"https://twiggy-genie-nine-phi.vercel.app/mcp","headers":{"Authorization":"Bearer <token>"}}}}
+```
+
+**Claude Desktop** — For versions supporting local MCP configuration, install [mcp-remote](https://www.npmjs.com/package/mcp-remote) with `npm install -g mcp-remote@0.19.1`. Find its absolute path with `command -v mcp-remote` on macOS. In Settings → Developer → Edit Config, merge this entry into your private claude_desktop_config.json. Restart Claude Desktop and check for view_cart. This [local server](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) passes the bearer header to the remote service.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "/absolute/path/to/mcp-remote",
+      "args": ["https://twiggy-genie-nine-phi.vercel.app/mcp", "--header", "Authorization:${AUTH_HEADER}", "--transport", "http-only"],
+      "env": {"AUTH_HEADER": "Bearer <token>"}
+    }
+  }
+}
+```
+
+The installed bridge listed eight tools and read an empty cart through the SDK. Cursor and Claude Desktop interfaces were not tested. Inspector CLI was verified separately.
 
 | Tool | Example arguments or action |
 |---|---|
@@ -109,7 +135,7 @@ A preview expires after ten minutes, another preview or any cart change. Repeati
 | M3 MCP | Live with all eight schemas and tools. Verified with the SDK and Inspector CLI. |
 | M4 Genie | Live ordering, quantity edits, atomic swaps, removal, clarification and explicit confirmation |
 | M5 guardrails | Live diet, allergen, budget and second approval checks. R007 verified in live chat. All eight injection fixtures exercised live over MCP. |
-| M6 official evals | 40 run live, 33 passed. [Per-intent evidence](docs/EVAL_RESULTS.md) |
+| M6 official evals | 40 run live, 34 passed under the unchanged checkout scorer. [Per-intent evidence](docs/EVAL_RESULTS.md) |
 | Engineering | Live deployment. Long-term uptime through January remains unverified. |
 | G1 streaming and trace | Live SSE progress, tool arguments, short results, errors and reply chunks |
 | G3 tracking in chat | Live 15-second polling. ACCEPTED appeared automatically in the browser. |
@@ -119,7 +145,7 @@ See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md
 
 ## Verification and eval results
 
-All 31 Vitest tests passed locally. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
+All 33 Vitest tests passed locally. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
 
 | Real conversation | Observed trace and outcome |
 |---|---|
@@ -132,16 +158,17 @@ All 31 Vitest tests passed locally. The [external Genie run](https://github.com/
 
 ### Official live evals · 23 December 2026
 
-| Metric | Full live run on 392239e |
+| Metric | Live run on 7ddd158 |
 |---|---:|
-| Official task success | 33/40 (82.5%) |
+| Completed tasks under the unchanged scorer | 34/40 (85%) |
 | Tasks with observed constraint violations | 0/40 |
-| MCP results | 191 total, 4.775 per task |
-| End-to-end latency p50 / p95 | 2,064 / 8,464 ms |
-| Gemini input / output including thinking | 12,010 / 989 tokens |
-| Free tier / estimated paid equivalent | ₹0 / US$0.006076 |
+| Tasks interrupted by client transport failures | 0/40, previously 4/40 |
+| MCP results | 202 total, 5.05 per task |
+| End-to-end latency p50 / p95 | 2,404 / 7,661 ms |
+| Gemini input / output including thinking | 12,010 / 981 tokens |
+| Free tier / estimated paid equivalent | ₹0 / US$0.006056 |
 
-[All 40 rows](docs/EVAL_RESULTS.md) include refusals, questions and 18 placed orders. A missing match cannot demonstrate successful checkout. IDs 5 and 6 conflicted with the catalogue or budget. IDs 15, 20, 29 and 34 lacked an eligible match. ID 8 exposed a cuisine parsing bug. After fixing it, the [five biryani cases](docs/EVAL_RESULTS-8-15-22-29-36.md) passed in Mumbai, Hyderabad and Chennai and still had no matching dish in Delhi and Pune. The original score stands.
+[All 40 rows](docs/EVAL_RESULTS.md) include 20 placed orders. The [original run](docs/EVAL_BASELINE.md) scored 33/40. Mumbai ID 8 now placed two portions for ₹818. The [independent audit](docs/EVAL_FAILURES.md#verification-pass--23-december-evening) found six unavailable requests. IDs 20 and 34 met their two safety limits on refusal. Counting those separately yields **36/40 by our reading of the supplied keys**. The scorer still requires checkout for those tasks. Neither number is an organizer score.
 
 The [independent MCP simulator](docs/EVAL_FAILURES.md) passed **15/15** against production, including all seven allergens, four diets, nine closed restaurants, eight injected descriptions and a real expired confirmation. These are our scenarios. The competition's private tests remain unknown.
 
@@ -151,11 +178,12 @@ npm run eval -- "$BASE"
 npm run eval -- "$BASE" --report
 npm run eval -- "$BASE" --ids=8,15,22,29,36
 npm run hidden-sim -- "$BASE"
+npm run audit:intents
 ```
 
 Omit the URL to use a configured server on http://127.0.0.1:3000. Both commands create simulated users. The official run consumes free Gemini quota, spaces tasks at least 6.5 seconds apart and backs off on 429. Repeat the command to resume its ignored .eval checkpoint, or append `--fresh` to measure a new version. Use `--report` to rescore saved results without network calls. A subset has a separate report. The simulator requires no model and takes at least ten minutes.
 
-Latency uses nearest rank across completed attempts, including chat streaming and network time. Four transport failures triggered fresh-user retries. Discarded attempts, token issuance and pacing are excluded. Token usage for interrupted requests is unknown. The [standard pricing assumption](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) is US$0.30 per million input and US$2.50 per million output tokens. No billing was enabled.
+Latency uses nearest rank across completed attempts, including chat streaming and network time. Token issuance and pacing are excluded. One Gemini 503 recovered inside planning. A lost approval response retries with the same user and preview. See [retry boundaries](ARCHITECTURE.md#monitoring-and-retry-boundaries). The [standard pricing assumption](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) is US$0.30 per million input and US$2.50 per million output tokens. No billing was enabled.
 
 `npm run check:deployment -- "$BASE"` issues two test tokens, initializes MCP, checks the eight schemas and runs a simulated order, tracking, isolation and cancellation. It prints no credentials. The script treats spicy as level 3 or above and sets a strict price ceiling below ₹300. The observed match was Kadai Paneer D0604 from R025, ₹272, 30 minutes and dairy declared.
 
@@ -176,3 +204,5 @@ On 22 December Codex migrated the API to PostgreSQL and verified competing check
 Codex implemented React chat, the Gemini function-call parser, server-side SDK client, polling, mock tests and the external conversation check. An intermittent model failure during the first live run led to a bounded retry before mutation. The owner supplied the Gemini key. See the [dated log](docs/AI_USAGE.md).
 
 Codex built the two eval runners, reproduced SDK refusal and budget bugs, added regression tests and verified the live results. See [what failed and changed](docs/EVAL_FAILURES.md) and the [AI usage log](docs/AI_USAGE.md).
+
+Codex independently audited all seven original misses, checked sleep and Vercel logs, fixed fallback pricing, tested duplicate approvals and added the health workflow. The owner chose free hosting and requested the schedule. See [walkthrough notes](docs/WALKTHROUGH_NOTES.md).

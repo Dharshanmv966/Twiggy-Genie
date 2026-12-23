@@ -92,3 +92,9 @@ The [official runner](scripts/evals/official.ts) uses the chat protocol. It inte
 The [independent client](scripts/evals/assistant.ts) gets the input and output schemas via tools/list. Generators choose the next call from the previous result. Known bad IDs and injected restaurants come from the official fixtures. Invalid calls are deliberate. SDK output validation stays enabled on errors. No Genie imports, database credentials, model key or direct database writes are needed for this path. The simulator checks the public contract and stored state visible through tools. A third-party assistant still controls what its human sees and whether it truthfully reports consent.
 
 A session can drop during the real ten-minute expiry wait. The simulator retries a dropped connection once with a new scenario user. The official runner checkpoints by origin and optional subset, backs off after quota errors and can resume after interruption. Keep the same deployment when resuming, or start fresh to measure a new revision.
+
+## Monitoring and retry boundaries
+
+[GitHub Actions](.github/workflows/health.yml) → GET /health → one PostgreSQL query checking both catalogue counts. The ten-minute interval detects some outages and can warm a function. It can also consume most of a small free compute allowance. See [monitoring trade-offs](docs/DECISIONS.md#2026-12-23--verification-recovery-and-monitoring).
+
+Read failures and model planning may be retried before mutation. A timed-out approval is different. The eval runner retries the identical signed yes once against the same account. Commerce maps that confirmation and retry key back to the original order. An unresolved approval ends that task as incomplete. A new simulated user is only an option before approval.
