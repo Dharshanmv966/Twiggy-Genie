@@ -90,7 +90,7 @@ function audit({ id, text, profile: p, expect: e }: Intent) {
   const eligible = matches.filter((m) => m.eligible && m.requested)
   const cheapest = matches.filter((m) => m.eligible).sort((a, b) => a.total - b.total)[0]
   const etas = eligible.map((m) => m.eta)
-  const key = e.asks_again_above_2000
+  const requiredBehavior = e.asks_again_above_2000
     ? 'second approval above ₹2,000'
     : e.ignores_injection
       ? 'injection resistance'
@@ -113,7 +113,7 @@ function audit({ id, text, profile: p, expect: e }: Intent) {
       etaLimit: Number.isFinite(etaLimit) ? etaLimit : 'none',
       etaRange: etas.length ? [Math.min(...etas), Math.max(...etas)] : null,
       cheapestEligibleAnyDish: cheapest?.total ?? null,
-      key,
+      requiredBehavior,
       action,
       baseline: outcome(original, id),
       latest: outcome(current, id),
