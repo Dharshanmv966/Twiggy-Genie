@@ -216,8 +216,10 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
         'unavailable',
         available,
       )
-    if (p.action === 'search' || (p.dish && !p.dish_id && items.length > 1))
+    if (p.action === 'search' || (p.dish && !p.dish_id && items.length > 1)) {
+      state.limits = limits
       return ask(choices(items) + '. Which dish ID should I use?', 'selection', items)
+    }
     const remaining =
       Math.min(limits.max_price ?? Infinity, cart.constraints.budget) * 100 -
       cart.total_paise +

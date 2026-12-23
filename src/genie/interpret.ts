@@ -23,6 +23,25 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
   const id = text.match(/\bD\d{4}\b/i)?.[0]?.toUpperCase()
   if (p.dish_id && !id) return { action: 'clarify' }
   if (id) p.dish_id = id
+  // A meal type isn't a literal menu name. Keep specific dishes intact.
+  const meal =
+    /^(?:(?:a|some|light|vegetarian|veg|jain|healthy|chinese) )*(?:meal|food|breakfast|lunch|dinner|snack)$/i
+  if (p.dish && meal.test(p.dish)) {
+    if (/\bchinese\b/i.test(p.dish)) p.cuisine = 'Chinese'
+    delete p.dish
+  }
+  if (/^desserts?$/i.test(p.dish ?? '')) {
+    delete p.dish
+    p.cuisine = 'Desserts'
+  }
+  if (/^desserts?$/i.test(p.cuisine ?? '')) p.cuisine = 'Desserts'
+  if (
+    /^(jain|vegetarian|veg)$/i.test(p.cuisine ?? '') &&
+    p.cuisine &&
+    lower.includes(p.cuisine.toLowerCase())
+  )
+    delete p.cuisine
+  if (/\b(light|healthy)\b/.test(lower) && !p.dish && !id && !p.cuisine) p.cuisine = 'Healthy'
   const price = lower.match(
     /\b(under|below|less than|within|budget(?: of)?|up to)\s*(?:rs\.?|₹|inr)?\s*(\d+(?:\.\d{1,2})?)/,
   )

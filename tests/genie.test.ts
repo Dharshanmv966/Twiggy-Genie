@@ -136,3 +136,25 @@ test('a tighter budget on a quantity edit survives the next turn', async () => {
   await chat('keep one under 300')
   expect((await chat('make it two')).cart.total_paise).toBe(27200)
 })
+test('generic meals and catalogue categories are not literal dish names', async () => {
+  for (const [text, dish] of [
+    ['a vegetarian dinner without dairy under 350', 'dinner'],
+    ['jain food, gluten free', 'jain food'],
+    ['a dessert under 150', 'dessert'],
+  ]) {
+    const chat = await session()
+    plan.mockResolvedValueOnce({ action: 'add', dish })
+    const result = await chat(text)
+    expect(result.preview, text).toBe(true)
+    const item = result.cart.items[0]
+    if (dish === 'dinner') expect(item.allergens).not.toContain('dairy')
+    if (dish === 'jain food') expect(item.jain_friendly).toBe(true)
+    if (dish === 'dessert') expect(item.price_paise).toBeLessThan(15000)
+  }
+})
+test('a selection keeps the budget on the chosen ID', async () => {
+  const chat = await session()
+  plan.mockResolvedValueOnce({ action: 'search', budget: 300 })
+  expect((await chat('show options under 300')).tools).toContain('search_restaurants')
+  expect((await chat('D0001')).cart.items).toEqual([])
+})
