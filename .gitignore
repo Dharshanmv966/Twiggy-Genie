@@ -9,3 +9,4 @@ coverage/
 *.db*
 *.log
 /public/assets/
+/.eval/

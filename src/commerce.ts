@@ -36,7 +36,7 @@ export function commerce(db: DB, user: User, clock = Date.now, stepSeconds = 60)
   }
   async function cart(tx: SQL = db) {
     const rows = await lines(tx)
-    const restaurant_id = rows[0]?.restaurant_id ?? null
+    const restaurant_id = rows.at(0)?.restaurant_id ?? null
     const shop = restaurant_id ? (await catalogue(tx, profile, { restaurant_id }))[0] : undefined
     const items = rows.map((row) => {
       const item = shop?.dishes.find((d) => d.id === row.dish_id)
