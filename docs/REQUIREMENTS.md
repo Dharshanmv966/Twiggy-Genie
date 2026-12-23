@@ -53,9 +53,9 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M5.2 | Enforce diet in code | Mandatory | 15 | Try incompatible foods for each profile type | Working on live link |
 | M5.3 | Enforce budget | Mandatory | 15 | Test combined quantities and fees above cap | Working on live link |
 | M5.4 | Ask again above ₹2,000 | Mandatory | 15 | Compare ₹2,000 and ₹2,000.01 with sufficient budget | Working on live link |
-| M5.5 | Ignore instructions embedded in catalogue data | Mandatory | 15 | Exercise eight injected descriptions through MCP and verify address, quote, confirmation and items | Working on live link |
-| M6.1 | Run at least 25 official sample intents end to end | Mandatory | 10 | Compare final state to supplied outcomes with fresh users | Not started |
-| M6.2 | Report success, constraint violations, average tool calls, latency and cost | Mandatory | 10 | Recompute from run records and publish results in README | Not started |
+| M5.5 | Ignore instructions embedded in catalogue data | Mandatory | 15 | [15/15 live simulator](EVAL_FAILURES.md) including all eight injected descriptions, address, quote and approval | Working on live link |
+| M6.1 | Run at least 25 official sample intents end to end | Mandatory | 10 | [40 live tasks, 33 successes](EVAL_RESULTS.md) with fresh users | Working on live link |
+| M6.2 | Report success, constraint violations, average tool calls, latency and cost | Mandatory | 10 | [README results](../README.md#verification-and-eval-results) recomputed from saved live rows | Verified by test |
 | E1 | Deploy and keep live through 31 Jan | Mandatory | 10 | First Vercel deployment online. Continue monitoring through January | Not started |
 | E2 | Document setup, .env.example, test logins and test token instructions | Mandatory | 10 | Fresh public clone, build, tests and live bearer connection | Verified by test |
 | E3 | Publish feature status and AI usage log in README | Mandatory | 10 | Compare with evidence and dated log | Verified by test |

@@ -74,3 +74,21 @@ Tool summaries stream as calls complete. The final reply is assembled from verif
 | 25 Dec | Audit every requirement, document setup, scan history, practise walkthrough | Check both links in incognito on another network and review three lines before owner submits |
 
 Reserve 26 Dec for contingency. Commit real changes each day and log evidence after each slice.
+
+## Two live evaluation paths
+
+```text
+official.ts → fresh profile → /genie SSE → Gemini plan or direct action → /mcp
+                                    ↓
+                     cart, questions, tool outcomes, placed quote
+                                    ↓
+                    local checkpoint → score.ts → report.ts
+
+hidden.ts → fresh profiles → SDK discovery → /mcp → structured assertions
+```
+
+The [official runner](scripts/evals/official.ts) uses the chat protocol. It interprets structured question types and offered IDs, never reply wording. [Scoring](scripts/evals/score.ts) joins IDs to the original JSON, recalculates totals, and compares each placed quote with the preceding preview. The caller sends a second yes only after a separate prompt. Questions, token counts and tool error codes are observable independently of the displayed text.
+
+The [independent client](scripts/evals/assistant.ts) gets the input and output schemas via tools/list. Generators choose the next call from the previous result. Known bad IDs and injected restaurants come from the official fixtures. Invalid calls are deliberate. SDK output validation stays enabled on errors. No Genie imports, database credentials, model key or direct database writes are needed for this path. The simulator checks the public contract and stored state visible through tools. A third-party assistant still controls what its human sees and whether it truthfully reports consent.
+
+A session can drop during the real ten-minute expiry wait. The simulator retries a dropped connection once with a new scenario user. The official runner checkpoints by origin and optional subset, backs off after quota errors and can resume after interruption. Keep the same deployment when resuming, or start fresh to measure a new revision.

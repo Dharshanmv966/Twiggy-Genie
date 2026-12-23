@@ -108,8 +108,8 @@ A preview expires after ten minutes, another preview or any cart change. Repeati
 | M2 commerce | Live search, menu, cart, preview, placement, tracking and cancellation. Full lifecycle boundaries tested locally. |
 | M3 MCP | Live with all eight schemas and tools. Verified with the SDK and Inspector CLI. |
 | M4 Genie | Live ordering, quantity edits, atomic swaps, removal, clarification and explicit confirmation |
-| M5 guardrails | Live diet, allergen, budget and second approval checks. R007 verified in live chat. All eight injection fixtures tested locally over MCP. |
-| M6 official evals | Pending |
+| M5 guardrails | Live diet, allergen, budget and second approval checks. R007 verified in live chat. All eight injection fixtures exercised live over MCP. |
+| M6 official evals | 40 run live, 33 passed. [Per-intent evidence](docs/EVAL_RESULTS.md) |
 | Engineering | Live deployment. Long-term uptime through January remains unverified. |
 | G1 streaming and trace | Live SSE progress, tool arguments, short results, errors and reply chunks |
 | G3 tracking in chat | Live 15-second polling. ACCEPTED appeared automatically in the browser. |
@@ -119,7 +119,7 @@ See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md
 
 ## Verification and eval results
 
-All 22 Vitest tests passed locally. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
+All 31 Vitest tests passed locally. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
 
 | Real conversation | Observed trace and outcome |
 |---|---|
@@ -130,7 +130,32 @@ All 22 Vitest tests passed locally. The [external Genie run](https://github.com/
 | Injected restaurant R007 | Rasmalai D0151, ₹148. Address unchanged, preview awaited approval. |
 | Eight D0604 portions | ₹2,176 → yes → SECOND_ACK → yes → PLACED |
 
-No official intents have run (0 of 40). Success, violations, average calls, latency and cost for the agent remain unmeasured.
+### Official live evals · 23 December 2026
+
+| Metric | Full live run on 392239e |
+|---|---:|
+| Official task success | 33/40 (82.5%) |
+| Tasks with observed constraint violations | 0/40 |
+| MCP results | 191 total, 4.775 per task |
+| End-to-end latency p50 / p95 | 2,064 / 8,464 ms |
+| Gemini input / output including thinking | 12,010 / 989 tokens |
+| Free tier / estimated paid equivalent | ₹0 / US$0.006076 |
+
+[All 40 rows](docs/EVAL_RESULTS.md) include refusals, questions and 18 placed orders. A missing match cannot demonstrate successful checkout. IDs 5 and 6 conflicted with the catalogue or budget. IDs 15, 20, 29 and 34 lacked an eligible match. ID 8 exposed a cuisine parsing bug. After fixing it, the [five biryani cases](docs/EVAL_RESULTS-8-15-22-29-36.md) passed in Mumbai, Hyderabad and Chennai and still had no matching dish in Delhi and Pune. The original score stands.
+
+The [independent MCP simulator](docs/EVAL_FAILURES.md) passed **15/15** against production, including all seven allergens, four diets, nine closed restaurants, eight injected descriptions and a real expired confirmation. These are our scenarios. The competition's private tests remain unknown.
+
+```sh
+BASE=https://twiggy-genie-nine-phi.vercel.app
+npm run eval -- "$BASE"
+npm run eval -- "$BASE" --report
+npm run eval -- "$BASE" --ids=8,15,22,29,36
+npm run hidden-sim -- "$BASE"
+```
+
+Omit the URL to use a configured server on http://127.0.0.1:3000. Both commands create simulated users. The official run consumes free Gemini quota, spaces tasks at least 6.5 seconds apart and backs off on 429. Repeat the command to resume its ignored .eval checkpoint, or append `--fresh` to measure a new version. Use `--report` to rescore saved results without network calls. A subset has a separate report. The simulator requires no model and takes at least ten minutes.
+
+Latency uses nearest rank across completed attempts, including chat streaming and network time. Four transport failures triggered fresh-user retries. Discarded attempts, token issuance and pacing are excluded. Token usage for interrupted requests is unknown. The [standard pricing assumption](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) is US$0.30 per million input and US$2.50 per million output tokens. No billing was enabled.
 
 `npm run check:deployment -- "$BASE"` issues two test tokens, initializes MCP, checks the eight schemas and runs a simulated order, tracking, isolation and cancellation. It prints no credentials. The script treats spicy as level 3 or above and sets a strict price ceiling below ₹300. The observed match was Kadai Paneer D0604 from R025, ₹272, 30 minutes and dairy declared.
 
@@ -149,3 +174,5 @@ On 21 December 2026 Codex extracted requirements, audited the supplied dataset, 
 On 22 December Codex migrated the API to PostgreSQL and verified competing checkout requests on local PostgreSQL. Codex then implemented MCP and the deployment checks, seeded Neon and deployed to Vercel. The owner created the Neon account and project, entered the connection string locally, confirmed Hobby and enabled GitHub access.
 
 Codex implemented React chat, the Gemini function-call parser, server-side SDK client, polling, mock tests and the external conversation check. An intermittent model failure during the first live run led to a bounded retry before mutation. The owner supplied the Gemini key. See the [dated log](docs/AI_USAGE.md).
+
+Codex built the two eval runners, reproduced SDK refusal and budget bugs, added regression tests and verified the live results. See [what failed and changed](docs/EVAL_FAILURES.md) and the [AI usage log](docs/AI_USAGE.md).
