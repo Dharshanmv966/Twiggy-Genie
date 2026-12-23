@@ -72,14 +72,26 @@ export function report(base: string, intents: Intent[], rows: Row[], suffix = ''
     ' total). Free tier Rs 0. Equivalent standard paid usage ' +
     estimate +
     '.'
-  console.log(summary + '\n' + cost)
+  const transport = rows.every((r) => r.drops !== undefined)
+    ? rows.filter((r) => r.drops).length +
+      '/' +
+      n +
+      ' tasks with a transport failure. ' +
+      rows.reduce((s, r) => s + (r.drops ?? 0), 0) +
+      ' failed requests.'
+    : 'Transport counters unavailable for this checkpoint.'
+  console.log(summary + '\n' + cost + '\n' + transport)
   writeFileSync(
     'docs/EVAL_RESULTS' + suffix + '.md',
     `# Official Genie evals
 
+[Seven-case raw audit, safety-only interpretation and transport evidence](EVAL_FAILURES.md#verification-pass--23-december-evening) · [Original run](EVAL_BASELINE.md)
+
 Target ${base} · ${n} of ${intents.length} official intents · ${models.join(', ')}
 
 ${summary}
+
+${transport}
 
 ${cost}${turns.some((t) => t.missing) ? ' Incomplete metering. Some turns lack provider usage.' : ''}
 [Google standard rates](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) assume USD 0.30 per million prompt tokens and USD 2.50 per million remaining tokens including thinking. Counts use Gemini usage metadata for completed attempts in these rows. Unreported work such as provider timeouts is unknown.

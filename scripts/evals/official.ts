@@ -25,16 +25,51 @@ export type Turn = {
   model?: string
   missing: boolean
 }
-export type Row = { id: number; turns: Turn[]; ms: number }
+export type Row = { id: number; turns: Turn[]; ms: number; drops?: number }
 const intents: Intent[] = read('intents')
-async function task(i: Intent): Promise<Row> {
-  const token = await issue(i.profile)
+function isDrop(e: unknown): e is Error {
+  return (
+    e instanceof Error &&
+    (['TimeoutError', 'AbortError'].includes(e.name) ||
+      ['fetch failed', 'terminated'].includes(e.message) ||
+      /HTTP (502|503|504)$/.test(e.message))
+  )
+}
+async function task(i: Intent, stats: { drops: number }): Promise<Row> {
+  async function request<T>(phase: string, send: () => Promise<T>): Promise<T> {
+    for (let n = 0; ; n++) {
+      const started = Date.now()
+      try {
+        return await send()
+      } catch (e) {
+        if (!isDrop(e)) throw e
+        stats.drops++
+        console.warn(
+          'Transport failure',
+          new Date().toISOString(),
+          i.id,
+          phase,
+          Date.now() - started,
+          'ms',
+          e.name,
+          (e.cause as { code?: string })?.code ?? e.message,
+        )
+        // Only token creation and idempotent checkout can safely repeat in place.
+        if (n || phase === 'request' || phase === 'selection') throw e
+        await wait(1500)
+      }
+    }
+  }
+  const token = await request('token', () => issue(i.profile))
   let state = ''
   const turns: Turn[] = []
   const start = performance.now()
   async function say(message: string) {
-    const res = await post('/genie', { message, state }, token)
-    const events = (await res.text())
+    const phase = message === 'yes' ? 'approval' : turns.length ? 'selection' : 'request'
+    const raw = await request(phase, async () =>
+      (await post('/genie', { message, state }, token)).text(),
+    )
+    const events = raw
       .trim()
       .split('\n\n')
       .map((l) => JSON.parse(l.slice(6)))
@@ -67,10 +102,23 @@ async function task(i: Intent): Promise<Row> {
   if (t.question === 'selection' && t.options.length && !t.cart?.items.length && !t.placed)
     t = await say((/for two/i.test(i.text) ? '2 ' : '') + t.options[0])
   if (t.preview && !t.placed) {
-    t = await say('yes')
-    if (t.preview && !t.placed && t.question === 'second_ack') await say('yes')
+    // Never recreate an order under another account after an uncertain checkout.
+    try {
+      t = await say('yes')
+      if (t.preview && !t.placed && t.question === 'second_ack') await say('yes')
+    } catch {
+      turns.push({
+        preview: false,
+        options: [],
+        tools: [],
+        inputs: 0,
+        outputs: 0,
+        missing: true,
+        failure: 'Approval response unavailable',
+      })
+    }
   }
-  return { id: i.id, turns, ms: Math.round(performance.now() - start) }
+  return { id: i.id, turns, drops: stats.drops, ms: Math.round(performance.now() - start) }
 }
 
 mkdirSync('.eval', { recursive: true })
@@ -90,9 +138,10 @@ for (const i of intents) {
   if (ids && !ids.includes(i.id)) continue
   if (rows.some((r) => r.id === i.id) || process.argv.includes('--report')) continue
   const start = Date.now()
+  const stats = { drops: 0 }
   for (let attempt = 0; ; attempt++) {
     try {
-      const row = await task(i)
+      const row = await task(i, stats)
       rows.push(row)
       writeFileSync(path + '.tmp', JSON.stringify(rows))
       renameSync(path + '.tmp', path)
@@ -108,10 +157,8 @@ for (const i of intents) {
       )
       break
     } catch (e) {
-      const dropped =
-        e instanceof Error && (e.name === 'TimeoutError' || e.message === 'fetch failed')
-      if (dropped && attempt === 0) {
-        console.warn('Transport failure at', i.id, '— restarting once with a new user')
+      if (isDrop(e) && attempt === 0) {
+        console.warn('Pre-approval interruption at', i.id, '— restarting once with a new user')
         await wait(7000)
         continue
       }

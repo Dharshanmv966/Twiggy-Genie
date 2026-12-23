@@ -18,7 +18,7 @@ export async function post(path: string, body: unknown, token?: string) {
       ...(token ? { authorization: 'Bearer ' + token, 'x-genie': '1' } : {}),
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(55000),
+    signal: AbortSignal.timeout(path === '/genie' ? 65000 : 25000),
   })
   if (r.status === 429) throw new Quota(Number(r.headers.get('retry-after')) || 0)
   assert(r.ok, path + ' HTTP ' + r.status)
