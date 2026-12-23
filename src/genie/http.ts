@@ -5,7 +5,13 @@ import { connect } from './client.js'
 import { ModelError, type Provider } from './provider.js'
 import { turn, type State } from './turn.js'
 
-export function authReply(req: Request, res: Response, token: string, secure: boolean, status: number) {
+export function authReply(
+  req: Request,
+  res: Response,
+  token: string,
+  secure: boolean,
+  status: number,
+) {
   if (req.get('x-genie') !== '1') return res.status(status).json({ token })
   res.cookie('twiggy', token, { httpOnly: true, secure, sameSite: 'strict', maxAge: 86400000 })
   return res.status(status).json({ ok: true })
@@ -36,6 +42,7 @@ export function genie(model: Provider, vercel: boolean): RequestHandler {
     const origin = vercel
       ? 'https://twiggy-genie-nine-phi.vercel.app'
       : 'http://127.0.0.1:' + req.socket.localPort
+    const started = Date.now()
     const cancel = new AbortController()
     res.on('close', () => cancel.abort())
     const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(49000)])
@@ -45,7 +52,8 @@ export function genie(model: Provider, vercel: boolean): RequestHandler {
       'X-Accel-Buffering': 'no',
     })
     res.flushHeaders()
-    const send = (event: Record<string, unknown>) => res.write('data: ' + JSON.stringify(event) + '\n\n')
+    const send = (event: Record<string, unknown>) =>
+      res.write('data: ' + JSON.stringify(event) + '\n\n')
     let session: Awaited<ReturnType<typeof connect>> | undefined
     try {
       send({ progress: 'Connecting to Twiggy' })
@@ -70,6 +78,17 @@ export function genie(model: Provider, vercel: boolean): RequestHandler {
         preview: !!result.state.preview,
       })
     } catch (e) {
+      console.warn(
+        'Genie failed',
+        signal.aborted
+          ? 'disconnect or deadline'
+          : e instanceof ModelError
+            ? 'model'
+            : session
+              ? 'tool'
+              : 'connect',
+        Date.now() - started,
+      )
       send({
         failure:
           e instanceof ModelError

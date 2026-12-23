@@ -72,11 +72,13 @@ export async function requestPlan(
       },
     ).catch(() => undefined)
     if (!response) {
+      console.warn('Gemini transport failure', attempt + 1)
       if (attempt) break
       await new Promise((resolve) => setTimeout(resolve, 500))
       continue
     }
     if (response.status === 429) {
+      console.warn('Gemini HTTP status', 429)
       meter?.({ rateLimited: true })
       const seconds = Number(response.headers.get('retry-after') || 1)
       if (attempt || seconds > 3)
@@ -94,7 +96,12 @@ export async function requestPlan(
       }
       break
     }
-    const body = await response.json()
+    const body = await response.json().catch(() => undefined)
+    if (!body) {
+      console.warn('Gemini incomplete response')
+      if (!attempt) await new Promise((resolve) => setTimeout(resolve, 500))
+      continue
+    }
     const u = body.usageMetadata
     meter?.({
       usage: u

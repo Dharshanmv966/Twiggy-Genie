@@ -90,6 +90,7 @@ export async function firstRead<T>(read: () => Promise<T>): Promise<T> {
       )
     )
       throw error
+    console.warn('Retrying transient database read')
     await new Promise((resolve) => setTimeout(resolve, 200))
     return read()
   }
