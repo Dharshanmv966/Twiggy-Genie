@@ -10,7 +10,8 @@
     "seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts",
     "check:genie": "tsx scripts/check-genie.ts",
     "eval": "tsx scripts/evals/official.ts",
-    "hidden-sim": "tsx scripts/evals/hidden.ts"
+    "hidden-sim": "tsx scripts/evals/hidden.ts",
+    "audit:intents": "tsx scripts/audit-intents.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
