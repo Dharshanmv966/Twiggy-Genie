@@ -38,6 +38,14 @@ const add = z.strictObject({
 const search = z.strictObject({ restaurants: shopSchema.array() })
 const preview = cart.extend({ confirmation_id: z.uuid(), expires: z.iso.datetime() })
 
+// SDK clients validate structuredContent even when isError is true.
+const refusal = z.strictObject({
+  code: z.string(),
+  message: z.string(),
+  next_step: z.string(),
+  alternatives: item.array(),
+})
+
 function tool<I extends z.ZodObject, O extends z.ZodObject>(
   name: string,
   description: string,
@@ -50,7 +58,10 @@ function tool<I extends z.ZodObject, O extends z.ZodObject>(
       name,
       description,
       inputSchema: z.toJSONSchema(input, { io: 'input', target: 'draft-7' }),
-      outputSchema: z.toJSONSchema(output, { target: 'draft-7' }),
+      outputSchema: {
+        ...z.toJSONSchema(z.union([output, refusal]), { target: 'draft-7' }),
+        type: 'object',
+      },
     },
     async invoke(raw: unknown) {
       const args = input.safeParse(raw)
@@ -82,7 +93,8 @@ export function tools(db: DB, user: User, shop: ReturnType<typeof commerce>) {
       add,
       cart,
       ({ dish_id, quantity, mode, replace_id, limits }) => {
-        if (mode === 'add' && !quantity) throw new Problem('QUANTITY', 'Use mode=set to remove a dish.')
+        if (mode === 'add' && !quantity)
+          throw new Problem('QUANTITY', 'Use mode=set to remove a dish.')
         return shop.edit(dish_id, quantity, mode === 'add', replace_id, limits)
       },
     ),

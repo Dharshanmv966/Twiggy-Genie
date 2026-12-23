@@ -144,3 +144,22 @@ test('refusal alternatives respect additional cart limits', async () => {
   expect(denied.alternatives).toEqual([])
   expect((await call('view_cart')).items).toEqual([])
 })
+test('SDK clients that discover tools can read structured refusals', async () => {
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
+  const { StreamableHTTPClientTransport } =
+    await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
+  const sdk = new Client({ name: 'schema-test', version: '1' })
+  try {
+    await sdk.connect(
+      new StreamableHTTPClientTransport(new URL('/mcp', url), {
+        requestInit: { headers: { authorization: 'Bearer ' + (await user()) } },
+      }),
+    )
+    await sdk.listTools()
+    const r = await sdk.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0003' } })
+    expect(r.isError).toBe(true)
+    expect(r.structuredContent).toMatchObject({ code: 'UNAVAILABLE' })
+  } finally {
+    await sdk.close()
+  }
+})
