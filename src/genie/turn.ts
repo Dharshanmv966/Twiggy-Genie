@@ -172,6 +172,11 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       return preview()
     }
     if (p.dish_id && !p.restaurant && !p.spicy && !p.cuisine) return await change(p.dish_id)
+    const remaining =
+      Math.min(limits.max_price ?? Infinity, cart.constraints.budget) * 100 -
+      cart.total_paise +
+      (line ? line.price_paise * line.quantity : 0)
+    const fits = (i: Dish) => quantity * i.price_paise <= Math.round(remaining)
     const filters = {
       ...limits,
       ...(cart.restaurant_id ? { restaurant_id: cart.restaurant_id } : {}),
@@ -184,10 +189,9 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
         (s) => norm(s.name) === norm(p.restaurant!) || s.id === p.restaurant!.toUpperCase(),
       )
     if (!shops.length) {
-      const others = (
-        await call('search_restaurants', { ...limits, max_price: undefined })
-      ).restaurants
+      const others = (await call('search_restaurants', limits)).restaurants
         .flatMap((r) => r.dishes)
+        .filter(fits)
         .sort((a, b) => a.price_paise - b.price_paise)
       return ask(
         (p.restaurant
@@ -214,28 +218,26 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       const exact = items.filter((i) => norm(i.name) === norm(p.dish!))
       items = exact.length ? exact : items.filter((i) => norm(i.name).includes(norm(p.dish!)))
     }
-    if (!items.length)
+    if (!items.length) {
+      const affordable = available.filter(fits)
       return ask(
         'I can’t verify a matching dish with those constraints. ' +
-          (available.length ? choices(available) + '. ' : '') +
-          (available.length &&
-          available.every((i) => quantity * i.price_paise > cart.constraints.budget * 100)
+          (affordable.length ? choices(affordable) + '. ' : '') +
+          (available.length && !affordable.length && !cart.items.length
             ? 'Even the cheapest matching alternative exceeds your budget at that quantity. '
             : '') +
           'What would you like instead?',
         'unavailable',
-        available,
+        affordable,
       )
-    if (p.action === 'search' || (p.dish && !p.dish_id && items.length > 1)) {
+    }
+    items = items.filter(fits)
+    if (items.length && (p.action === 'search' || (p.dish && !p.dish_id && items.length > 1))) {
       state.limits = limits
       state.selection = { ids: items.slice(0, 3).map((i) => i.id), quantity }
       return ask(choices(items) + '. Which dish ID should I use?', 'selection', items)
     }
-    const remaining =
-      Math.min(limits.max_price ?? Infinity, cart.constraints.budget) * 100 -
-      cart.total_paise +
-      (line ? line.price_paise * line.quantity : 0)
-    const pick = items.find((i) => quantity * i.price_paise <= Math.round(remaining))
+    const pick = items[0]
     if (!pick)
       return ask('That quantity exceeds your budget. What quantity or budget should I try?')
     return await change(pick.id)

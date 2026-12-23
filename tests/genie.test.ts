@@ -169,3 +169,17 @@ test('a qualified dish misclassified as cuisine retains its name and portion cou
   expect(selected.cart.items[0].quantity).toBe(2)
   expect(selected.preview).toBe(true)
 })
+test('no-match suggestions never discard the explicit price limit', async () => {
+  const chat = await session()
+  plan.mockResolvedValueOnce({ action: 'add', cuisine: 'Desserts' })
+  const reply = await chat('dessert under 1')
+  expect(reply.text).not.toContain('₹')
+  expect(reply.cart.items).toEqual([])
+})
+test('replaying the same approved turn returns the same order', async () => {
+  const chat = await session()
+  await chat('D0604')
+  const [a, b] = await Promise.all([chat('yes'), chat('yes')])
+  expect(a.order.status).toBe('PLACED')
+  expect(b.order.order_id).toBe(a.order.order_id)
+})
