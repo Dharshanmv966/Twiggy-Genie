@@ -9,11 +9,15 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
   if (/^(?:swap|replace).*(less spicy|milder)[.!]?$/.test(lower)) return { action: 'swap' }
   const count = lower.match(/^make (?:that|it) (one|two|three|\d{1,2})[.!]?$/)
   if (count)
-    return { action: 'set', quantity: Number(count[1]) || ['', 'one', 'two', 'three'].indexOf(count[1]) }
-  const explicit = lower.match(/^(?:add |order )?(d[0-9]{4})[.!]?$/)
-  if (explicit) return { action: 'add', dish_id: explicit[1].toUpperCase() }
+    return {
+      action: 'set',
+      quantity: Number(count[1]) || ['', 'one', 'two', 'three'].indexOf(count[1]),
+    }
+  const explicit = lower.match(/^(?:add |order )?(?:([1-9]\d?)\s+)?(d[0-9]{4})[.!]?$/)
+  if (explicit)
+    return { action: 'add', quantity: Number(explicit[1] ?? 1), dish_id: explicit[2].toUpperCase() }
   emit({ progress: 'Reading your request' })
-  const p = intent.parse(await model(text))
+  const p = intent.parse(await model(text, emit))
   emit({ model: process.env.GENIE_MODEL })
   // Tighten parsed limits with explicit user language. Never accept an invented ID.
   const id = text.match(/\bD\d{4}\b/i)?.[0]?.toUpperCase()

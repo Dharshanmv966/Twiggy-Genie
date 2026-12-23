@@ -35,7 +35,8 @@ function merge(old: Limits, p: Plan): Limits {
         ['nonveg', 'eggetarian', 'veg', 'jain'].indexOf(old.diet))
   )
     result.diet = p.diet
-  if (p.allergens?.length) result.allergens = [...new Set([...(old.allergens ?? []), ...p.allergens])]
+  if (p.allergens?.length)
+    result.allergens = [...new Set([...(old.allergens ?? []), ...p.allergens])]
   return result
 }
 
@@ -47,7 +48,10 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
     return { reply, cart, state, order }
   }
   let refusalLimits: Limits = previous.limits ?? {}
-  const ask = (message: string) => finish(message)
+  function ask(message: string, reason = 'clarify', options: Dish[] = []) {
+    emit({ question: reason, options: options.slice(0, 3).map((i) => i.id) })
+    return finish(message)
+  }
   async function preview() {
     if (!cart.items.length) {
       state.limits = undefined
@@ -170,7 +174,9 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
         (s) => norm(s.name) === norm(p.restaurant!) || s.id === p.restaurant!.toUpperCase(),
       )
     if (!shops.length) {
-      const others = (await call('search_restaurants', { ...limits, max_price: undefined })).restaurants
+      const others = (
+        await call('search_restaurants', { ...limits, max_price: undefined })
+      ).restaurants
         .flatMap((r) => r.dishes)
         .sort((a, b) => a.price_paise - b.price_paise)
       return ask(
@@ -179,6 +185,8 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
           : 'No matches within your budget and preferences. ') +
           (others.length ? 'Other options at their listed prices: ' + choices(others) + '. ' : '') +
           'Which preference would you like to change?',
+        'unavailable',
+        others,
       )
     }
     let items = shops.flatMap((s) => s.dishes)
@@ -187,7 +195,8 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       items = items.filter(
         (i) => menu.dishes.some((d) => d.id === i.id) && !cart.items.some((d) => d.id === i.id),
       )
-      if (/less spicy|milder/i.test(text)) items = items.filter((i) => i.spice_level < line.spice_level)
+      if (/less spicy|milder/i.test(text))
+        items = items.filter((i) => i.spice_level < line.spice_level)
     }
     const available = items
     if (p.dish_id) items = items.filter((i) => i.id === p.dish_id)
@@ -199,22 +208,30 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       return ask(
         'I can’t verify a matching dish with those constraints. ' +
           (available.length ? choices(available) + '. ' : '') +
+          (available.length &&
+          available.every((i) => quantity * i.price_paise > cart.constraints.budget * 100)
+            ? 'Even the cheapest matching alternative exceeds your budget at that quantity. '
+            : '') +
           'What would you like instead?',
+        'unavailable',
+        available,
       )
     if (p.action === 'search' || (p.dish && !p.dish_id && items.length > 1))
-      return ask(choices(items) + '. Which dish ID should I use?')
+      return ask(choices(items) + '. Which dish ID should I use?', 'selection', items)
     const remaining =
       Math.min(limits.max_price ?? Infinity, cart.constraints.budget) * 100 -
       cart.total_paise +
       (line ? line.price_paise * line.quantity : 0)
     const pick = items.find((i) => quantity * i.price_paise <= Math.round(remaining))
-    if (!pick) return ask('That quantity exceeds your budget. What quantity or budget should I try?')
+    if (!pick)
+      return ask('That quantity exceeds your budget. What quantity or budget should I try?')
     return await change(pick.id)
   } catch (e) {
     if (!(e instanceof Refusal)) throw e
     if (e.code === 'SECOND_ACK') {
       state.preview = previous.preview
       state.ack = true
+      emit({ question: 'second_ack' })
       return finish(
         'This total is ' +
           money(cart.total_paise) +
@@ -224,7 +241,8 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
     let options = ''
     if (e.alternatives.length) {
       const remaining =
-        Math.min(refusalLimits.max_price ?? Infinity, cart.constraints.budget) - cart.total_paise / 100
+        Math.min(refusalLimits.max_price ?? Infinity, cart.constraints.budget) -
+        cart.total_paise / 100
       if (remaining > 0) {
         const matches = await call('search_restaurants', {
           ...refusalLimits,
@@ -236,6 +254,6 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
           options = ' Alternatives for one portion: ' + choices(alternatives) + '.'
       }
     }
-    return ask(e.message + options + ' What would you like to change?')
+    return ask(e.message + options + ' What would you like to change?', 'refusal')
   }
 }

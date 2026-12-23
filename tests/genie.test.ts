@@ -97,7 +97,6 @@ test('budget survives edits and high totals require two explicit approvals', asy
   expect(over.cart.items[0].quantity).toBe(1)
   expect(over.text).toMatch(/budget/i)
   await chat('remove that')
-  plan.mockResolvedValueOnce({ action: 'add', dish_id: 'D0604', quantity: 8 })
   expect((await chat('8 D0604')).cart.requires_second_ack).toBe(true)
   const first = await chat('yes')
   expect(first.order).toBeUndefined()

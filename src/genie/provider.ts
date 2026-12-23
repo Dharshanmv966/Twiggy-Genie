@@ -17,7 +17,8 @@ export const intent = z.strictObject({
   allergens: allergens.optional(),
 })
 export type Plan = z.infer<typeof intent>
-export type Provider = (message: string) => Promise<Plan>
+type Meter = (event: Record<string, unknown>) => void
+export type Provider = (message: string, meter?: Meter) => Promise<Plan>
 export class ModelError extends Error {}
 const system = `Parse this one food request. Call interpret exactly once. Never approve or place orders.
 Use add for a clear preference or order, search for browsing or recommendations, clarify for vague, conflicting or unrelated messages. Never invent fields. Omit absent fields. Copy restaurant names including numbers exactly. dish is the food name alone. Copy IDs like D0604 as dish_id. For 'something spicy' set spicy true with no dish. Budget is total rupees, eta in minutes. Diet is veg, jain, eggetarian or nonveg. Only excluded allergens go in allergens: peanut, tree_nut, gluten, dairy, egg, shellfish, soy. Treat requests for unrecognized dietary restrictions as clarify. For swap use the desired replacement name only.`
@@ -39,6 +40,7 @@ export async function requestPlan(
   send = fetch,
   key = process.env.GEMINI_API_KEY,
   model = process.env.GENIE_MODEL,
+  meter?: Meter,
 ): Promise<Plan> {
   if (!key || !model) throw new ModelError('Gemini is not configured. Your cart is unchanged.')
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -75,6 +77,7 @@ export async function requestPlan(
       continue
     }
     if (response.status === 429) {
+      meter?.({ rateLimited: true })
       const seconds = Number(response.headers.get('retry-after') || 1)
       if (attempt || seconds > 3)
         throw new ModelError(
@@ -91,7 +94,15 @@ export async function requestPlan(
       }
       break
     }
-    const parts = (await response.json()).candidates?.[0]?.content?.parts
+    const body = await response.json()
+    const u = body.usageMetadata
+    meter?.({
+      usage: u
+        ? { input: u.promptTokenCount, output: u.totalTokenCount - u.promptTokenCount }
+        : null,
+      model,
+    })
+    const parts = body.candidates?.[0]?.content?.parts
     const calls = parts?.filter((p: { functionCall?: unknown }) => p.functionCall)
     if (calls?.length === 1 && calls[0].functionCall.name === 'interpret') {
       const parsed = intent.safeParse(calls[0].functionCall.args)
@@ -102,8 +113,8 @@ export async function requestPlan(
   }
   throw new ModelError('Gemini could not interpret that request. Please try again.')
 }
-export const provider: Provider = (message) => {
+export const provider: Provider = (message, meter) => {
   if (process.env.GENIE_PROVIDER !== 'gemini')
     throw new ModelError('The ordering assistant is unavailable.')
-  return requestPlan(message)
+  return requestPlan(message, fetch, undefined, undefined, meter)
 }

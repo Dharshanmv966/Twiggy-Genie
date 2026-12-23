@@ -44,7 +44,10 @@ export async function connect(url: URL, token: string, emit: Emit, signal: Abort
   ): Promise<Results[K]> {
     if (++count > 8) throw new Error('Step limit')
     const { confirmation_id, idempotency_key, ...safe } = args
-    const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 11000, signal })
+    const r = await client.callTool({ name, arguments: args }, undefined, {
+      timeout: 11000,
+      signal,
+    })
     const d = r.structuredContent as Record<string, unknown>
     if (!d) throw new Error('Missing data')
     const summary = r.isError
@@ -60,6 +63,7 @@ export async function connect(url: URL, token: string, emit: Emit, signal: Abort
       args: { ...safe, ...(confirmation_id ? { confirmation_id: 'preview' } : {}) },
       summary,
       error: !!r.isError,
+      code: r.isError ? d.code : undefined,
     })
     if (r.isError) throw new Refusal(String(d.code), String(d.message), d.alternatives as Dish[])
     return d as Results[K]
