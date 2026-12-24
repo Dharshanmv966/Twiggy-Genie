@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState } from 'react'
+import { trackWhileActive } from './tracking.js'
+import { useEffectEvent, useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
   ArrowUpRight,
@@ -91,16 +92,19 @@ function App() {
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'nearest' })
   }, [messages])
-  useEffect(() => {
-    if (!order || ['DELIVERED', 'CANCELLED'].includes(order.status) || busy) return
-    let active = true,
-      running = false
-    const timer = setInterval(async () => {
-      if (running) return
-      running = true
-      try {
-        await stream('', state.current, true, (e) => {
-          if (!active || !e.order) return
+  const trackingId =
+    !busy && order && !['DELIVERED', 'CANCELLED'].includes(order.status)
+      ? order.order_id
+      : undefined
+  const poll = useEffectEvent(async (signal: AbortSignal) => {
+    if (!order || !trackingId) return
+    try {
+      await stream(
+        '',
+        state.current,
+        true,
+        (e) => {
+          if (signal.aborted || !e.order) return
           showError(false)
           if (e.order.status !== order.status) {
             setOrder(e.order)
@@ -110,23 +114,25 @@ function App() {
                 user: '',
                 reply: 'Order update · ' + e.order!.status.replaceAll('_', ' '),
                 trace: [
-                  { tool: 'track_order', args: { order_id: order.order_id }, summary: e.order!.status },
+                  {
+                    tool: 'track_order',
+                    args: { order_id: order.order_id },
+                    summary: e.order!.status,
+                  },
                 ],
               },
             ])
           }
-        })
-      } catch {
-        if (active) showError(true)
-      } finally {
-        running = false
-      }
-    }, 15000)
-    return () => {
-      active = false
-      clearInterval(timer)
+        },
+        signal,
+      )
+    } catch {
+      if (!signal.aborted) showError(true)
     }
-  }, [order, busy])
+  })
+  useEffect(() => {
+    if (trackingId) return trackWhileActive((signal) => poll(signal))
+  }, [trackingId])
   async function send(message: string) {
     if (!message.trim() || busy) return
     type('')

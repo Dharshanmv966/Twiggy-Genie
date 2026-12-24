@@ -20,12 +20,13 @@ export const demo = {
   allergens: ['peanut'],
   address: 'Demo office, Bengaluru',
 }
-export async function post(path: string, body: unknown) {
+export async function post(path: string, body: unknown, signal?: AbortSignal) {
+  const deadline = AbortSignal.timeout(56000)
   const res = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-genie': '1' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(56000),
+    signal: signal ? AbortSignal.any([deadline, signal]) : deadline,
   })
   if (!res.ok)
     throw new Error(
@@ -40,8 +41,9 @@ export async function stream(
   state: string,
   poll: boolean,
   onEvent: (event: EventData) => void,
+  signal?: AbortSignal,
 ) {
-  const response = await post('/genie', { message, state, poll })
+  const response = await post('/genie', { message, state, poll }, signal)
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   while (true) {
