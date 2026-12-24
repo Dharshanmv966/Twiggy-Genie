@@ -9,7 +9,7 @@ Rehearse with a fresh demo account and fictional data. Start with the order, the
 3. [Gemini](../src/genie/provider.ts) extracts a proposed plan from the message. [The interpreter](../src/genie/interpret.ts) validates it and tightens explicit constraints. For this example, the price ceiling is 29,999 paise, spice at least 3 and ETA at most 30. Menu prose never goes to Gemini.
 4. search_restaurants runs through [MCP](../src/mcp.ts), [typed tools](../src/tools.ts) and [catalogue filters](../src/catalogue.ts). Search intersects profile and request limits. The live example found R025, D0604 Kadai Paneer, ₹272, spice 3, 30 minutes. It declares dairy. That matters for another user.
 5. add_to_cart writes in a transaction. [Commerce](../src/commerce.ts) recomputes the cart, validates the price, ETA, diet and exclusions and rolls back an invalid edit. preview_order returns the exact quote and a ten-minute ID. The UI shows items, total, ETA, restrictions and destination. Stop here and show that no order exists.
-6. Say “yes”. Genie calls place_order with the preview ID as its retry key. The database records one order, consumes the preview and clears the cart together. track_order derives status from elapsed time. The browser polls every 15 seconds. cancel_order only works while PLACED or ACCEPTED.
+6. Say “yes”. Genie calls place_order with the preview ID as its retry key. The database records one order, consumes the preview and clears the cart together. track_order derives status from elapsed time. The visible chat polls an active order every 15 seconds and pauses after 90 seconds of inactivity. cancel_order only works while PLACED or ACCEPTED.
 
 ## 2. Why confirmation belongs in code
 
@@ -43,7 +43,7 @@ An explicit [] means the dataset declares none. Missing or malformed information
 
 ## 8. What to improve
 
-Persist redacted timing evidence longer, test more ambiguous phrasing, give the user clearer ways to change constraints, and monitor free database consumption. A 10-minute probe can miss outages. A city-average destination is approximate. The model can still misclassify requests. A failed checkout response warrants an identical retry or an order check before any new checkout.
+Persist redacted timing evidence longer, test more ambiguous phrasing, give the user clearer ways to change constraints, and monitor free database consumption. Health checks are manual to protect free compute. An outage can go unnoticed. A city-average destination is approximate. The model can still misclassify requests. A failed checkout response warrants an identical retry or an order check before any new checkout.
 
 ## 9. Claims to avoid
 

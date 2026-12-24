@@ -35,7 +35,7 @@ npm start
 
 Run the seed once per new database. It imports the [official v1 dataset](data/twiggy_genie_v1/) atomically. Repeating it checks counts and leaves existing data intact. See [data caveats](docs/DATASET_NOTES.md). The API defaults to port 3000 and needs no writable storage. The earlier SQLite test file is unused.
 
-Production deploys from GitHub main. Set DATABASE_URL and GEMINI_API_KEY as Sensitive for Production. Set GENIE_PROVIDER=gemini and GENIE_MODEL=gemini-3.5-flash-lite in both Vercel and your ignored .env. The API tests and mock conversations need no secrets. For real chat use an unbilled Google AI Studio project and put the same Gemini key in .env. Redeploy after setting Vercel variables. Keep secrets out of the browser bundle. A healthy catalogue gives HTTP 200 at /health. An idle database or cold function can add latency. A [scheduled health check](.github/workflows/health.yml) probes the database every ten minutes. It cannot guarantee continuous uptime.
+Production deploys from GitHub main. Set DATABASE_URL and GEMINI_API_KEY as Sensitive for Production. Set GENIE_PROVIDER=gemini and GENIE_MODEL=gemini-3.5-flash-lite in both Vercel and your ignored .env. The API tests and mock conversations need no secrets. For real chat use an unbilled Google AI Studio project and put the same Gemini key in .env. Redeploy after setting Vercel variables. Keep secrets out of the browser bundle. A healthy catalogue gives HTTP 200 at /health. There is **no keep-warm job**. The [health workflow](.github/workflows/health.yml) runs only on manual dispatch. Letting Neon sleep protects the free compute allowance through 31 January 2027. The [cold-start check after ten idle minutes](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51058888679) measured about **2.3 seconds** for authenticated MCP initialization. This is one end-to-end sample. It cannot establish whether Neon had suspended or predict every request.
 
 ## Test access
 
@@ -138,14 +138,14 @@ A preview expires after ten minutes, another preview or any cart change. Repeati
 | M6 official evals | 40 run live, 34 passed under the unchanged checkout scorer. [Per-intent evidence](docs/EVAL_RESULTS.md) |
 | Engineering | Live deployment. Long-term uptime through January remains unverified. |
 | G1 streaming and trace | Live SSE progress, tool arguments, short results, errors and reply chunks |
-| G3 tracking in chat | Live 15-second polling. ACCEPTED appeared automatically in the browser. |
+| G3 tracking in chat | Active orders poll every 15 seconds while the tab is visible. Polls pause after 90 seconds without interaction. Click or type to resume. |
 | G2 memory and bonus work | Pending |
 
 See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md).
 
 ## Verification and eval results
 
-All 33 Vitest tests passed locally. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
+All 35 Vitest tests passed locally. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
 
 | Real conversation | Observed trace and outcome |
 |---|---|
@@ -205,4 +205,6 @@ Codex implemented React chat, the Gemini function-call parser, server-side SDK c
 
 Codex built the two eval runners, reproduced SDK refusal and budget bugs, added regression tests and verified the live results. See [what failed and changed](docs/EVAL_FAILURES.md) and the [AI usage log](docs/AI_USAGE.md).
 
-Codex independently audited all seven original misses, checked sleep and Vercel logs, fixed fallback pricing, tested duplicate approvals and added the health workflow. The owner chose free hosting and requested the schedule. See [walkthrough notes](docs/WALKTHROUGH_NOTES.md).
+Codex independently audited all seven original misses, checked sleep and Vercel logs, fixed fallback pricing, tested duplicate approvals and added the health workflow. The owner chose free hosting and later requested manual-only health checks to protect the quota. See [walkthrough notes](docs/WALKTHROUGH_NOTES.md).
+
+On 24 December Codex removed the automated probes and added idle tracking tests. A local Chrome run verified the request counts before and after inactivity and cancellation. See [the decision](docs/DECISIONS.md#2026-12-24--protect-neon-free-compute).

@@ -56,19 +56,19 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M5.5 | Ignore instructions embedded in catalogue data | Mandatory | 15 | [15/15 live simulator](EVAL_FAILURES.md) including all eight injected descriptions, address, quote and approval | Working on live link |
 | M6.1 | Run at least 25 official sample intents end to end | Mandatory | 10 | [40 live tasks, 34 strict successes](EVAL_RESULTS.md) with fresh users | Working on live link |
 | M6.2 | Report success, constraint violations, average tool calls, latency and cost | Mandatory | 10 | [README results](../README.md#verification-and-eval-results) recomputed from saved live rows | Working on live link |
-| E1 | Deploy and keep live through 31 Jan | Mandatory | 10 | [Production health check](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51369149587) passed manually. Continued availability pending | Not started |
+| E1 | Deploy and keep live through 31 Jan | Mandatory | 10 | [Production health check](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51369149587) passed manually. Manual only from 24 Dec to conserve free compute. Continued availability pending | Not started |
 | E2 | Document setup, .env.example, test logins and test token instructions | Mandatory | 10 | Fresh public clone, build, tests and live bearer connection | Verified by test |
 | E3 | Publish feature status and AI usage log in README | Mandatory | 10 | Compare with evidence and dated log | Verified by test |
 | E4 | Include diagram, data model and trade-offs in ARCHITECTURE.md | Mandatory | 10 | Trace an order against actual code | Working locally |
 | E5 | Maintain clean code and tests | Mandatory | 10 | Review changes and run Vitest | Working locally |
 | G1 | Stream replies with readable tool trace | Optional | — | Observe incremental text and expandable calls | Working on live link |
 | G2 | Remember preferences from past orders | Optional | — | Check repeat suggestion and isolation | Not started |
-| G3 | Update chat automatically through polling and SSE responses | Optional | — | 15-second polling. Browser showed ACCEPTED without refreshing. External check reached PREPARING. | Working on live link |
+| G3 | Update chat automatically through polling and SSE responses | Optional | — | 15-second active tracking. Local Chrome verified idle pause, resume and cancellation. [Tests](../tests/tracking.test.ts) cover hidden tabs and page exit. | Working on live link |
 | B1 | Voice input and output | Optional | +30 | Speak and hear reply | Not started |
 | B2 | Hinglish | Optional | +30 | Complete mixed-language order | Not started |
 | B3 | Group orders via shared link | Optional | +30 | Two browsers add items | Not started |
 | B4 | Time or weather suggestions | Optional | +30 | Vary context and verify safe recommendations | Not started |
-| S1 | Use a fresh public repo after unlock with commits across five days | Mandatory | — | Public, created 21 Dec 10:28 IST. Commits on 21, 22 and 23 Dec. Five days still pending | Not started |
+| S1 | Use a fresh public repo after unlock with commits across five days | Mandatory | — | Public, created 21 Dec 10:28 IST. Commits on 21–24 Dec. A fifth day is still pending | Not started |
 | S2 | Keep secrets out of entire history | Mandatory | — | Gitleaks 8.30.1 on all refs, repeat before submission | Verified by test |
 | S3 | Build solo within window and explain every line | Mandatory | — | Review diffs and record AI checks | Not started |
 | S4 | Submit repo, live link and three lines within 600 characters | Mandatory | — | Validate links and count characters before owner attestation | Not started |

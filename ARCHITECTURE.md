@@ -47,7 +47,7 @@ signup / login / POST /api/eval/token → identity and token service ───�
 
 [The interpreter](src/genie/interpret.ts) tightens explicit amounts, times and exclusions. The model can misread phrasing. The tool layer always enforces the stored profile. Genie passes additional structured limits into the same cart transaction. The preview and explicit human approval remain essential. See [ask or act](docs/DECISIONS.md#ask-or-act).
 
-Tool summaries stream as calls complete. The final reply is assembled from verified data and streamed in text chunks, without a second model pass. Every 15 seconds React makes a short tracking request for the active order. It appends changed statuses in chat until delivery or cancellation. A closed tab stops polling. Order progress still follows elapsed time.
+Tool summaries stream as calls complete. The final reply is assembled from verified data and streamed in text chunks, without a second model pass. React polls an active order every 15 seconds. [Tracking](web/tracking.ts) pauses on page exit, a hidden tab or 90 seconds of inactivity. Returning to the tab or interacting resumes it. Delivery, cancellation, logout and unmount stop it. Order progress still follows elapsed time.
 
 ## One order
 
@@ -95,6 +95,6 @@ A session can drop during the real ten-minute expiry wait. The simulator retries
 
 ## Monitoring and retry boundaries
 
-[GitHub Actions](.github/workflows/health.yml) → GET /health → one PostgreSQL query checking both catalogue counts. The ten-minute interval detects some outages and can warm a function. It can also consume most of a small free compute allowance. See [monitoring trade-offs](docs/DECISIONS.md#2026-12-23--verification-recovery-and-monitoring).
+[GitHub Actions](.github/workflows/health.yml) → GET /health → one PostgreSQL query checking both catalogue counts. Only manual dispatch runs this check. There is no recurring Docker probe or Vercel cron. See [the quota decision](docs/DECISIONS.md#2026-12-24--protect-neon-free-compute).
 
 Read failures and model planning may be retried before mutation. A timed-out approval is different. The eval runner retries the identical signed yes once against the same account. Commerce maps that confirmation and retry key back to the original order. An unresolved approval ends that task as incomplete. A new simulated user is only an option before approval.
