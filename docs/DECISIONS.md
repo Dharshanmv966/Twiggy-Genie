@@ -103,3 +103,9 @@ Migration 002 adds hashed request counters in Postgres. One statement counts bot
 ## 2026-12-25 · Contextual edits
 
 “Two of them” sets a unique line to two. “One more” adds one to the current count. A partial removal like “remove the paneer” requires exactly one matching word in one line. If a new cart and a placed order coexist, ask which one before treating “cancel that” as cancellation. A cheaper replacement must cost less per unit in the same restaurant. Interpret “lighter” as the existing Healthy category, with no calorie claim. “No nuts” excludes both peanut and tree_nut. Direct requests for any matching meal can proceed to a preview. Browsing and duplicate dish names still need a choice. Only yes can approve.
+
+## 2026-12-25 · Memory and tracking
+
+“My usual” is an opt-in suggestion for one dish. Frequency over the last 20 non-cancelled orders favours repeat purchases. Recency breaks ties and supplies the quantity. An active, uncancelled order counts immediately. An unavailable favourite gives a refusal instead of a silent substitution. Keep the lookup private to Genie and use the existing tools for current checks and checkout.
+
+The simulator derives status on read. A short SSE watch can therefore push transitions without a queue, database listener or scheduled task. Seven reads fit the existing eight-call cap. The 36-second cutoff leaves room for a slow tool call. The browser renews only while active and switches to polls if a response ends without a renewal marker.

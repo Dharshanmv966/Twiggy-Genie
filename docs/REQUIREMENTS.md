@@ -65,8 +65,8 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | E4 | Include diagram, data model and trade-offs in ARCHITECTURE.md | Mandatory | 10 | Trace an order against actual code | Working locally |
 | E5 | Maintain clean code and tests | Mandatory | 10 | Review changes and run Vitest | Working locally |
 | G1 | Stream replies with readable tool trace | Optional | — | Observe incremental text and expandable calls | Working on live link |
-| G2 | Remember preferences from past orders | Optional | — | Check repeat suggestion and isolation | Not started |
-| G3 | Push tracking to chat (SSE or WebSocket) | Optional | — | Strict push missing. 15-second polling works. Local Chrome verified idle pause, resume and cancellation. [Tests](../tests/tracking.test.ts) cover hidden tabs and page exit. | Not started |
+| G2 | Remember preferences from past orders | Optional | — | Live user-specific offer and separate preview, local allergy, closure and price changes | Working on live link |
+| G3 | Push tracking to chat (SSE or WebSocket) | Optional | — | Live SSE transition and cancellation, Chrome idle pause, resume and forced polling fallback. [Tests](../tests/tracking.test.ts) cover hidden tabs and page exit. | Working on live link |
 | B1 | Voice input and output | Optional | +30 | Speak and hear reply | Not started |
 | B2 | Hinglish | Optional | +30 | Complete mixed-language order | Not started |
 | B3 | Group orders via shared link | Optional | +30 | Two browsers add items | Not started |

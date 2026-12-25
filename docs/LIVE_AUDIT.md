@@ -1,5 +1,13 @@
 # Live grading audit · 25 Dec 2026
 
+## Follow-up on 8d0c6e6
+
+G2 and G3 passed on 25 December after the initial audit below. The [live probe](../scripts/check-usual-tracking.ts) placed two D0604 portions and saw a ₹544 offer for that account only. A standalone yes at the offer placed nothing. A new offer followed by “preview usual” returned a fresh quote and a separate yes placed it. A different user had no history.
+
+One SSE response reported PLACED then CANCELLED about 5.5 seconds apart and ended. Renewed watches for another order showed PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. The final response ended without renewal. Isolated Chrome showed ACCEPTED in chat after 65 seconds, no third watch during idle, then resumed on input. A separate Chrome check interrupted its own watch request and observed a successful fallback poll. Hidden tab behaviour and changed profiles were checked locally.
+
+## Earlier audit on edf4f2c
+
 Target [production](https://twiggy-genie-nine-phi.vercel.app) after edf4f2c. PASS means the named observation succeeded. This is a project audit. The organisers' private tests and points are unknown.
 
 | Brief | Result | Evidence |

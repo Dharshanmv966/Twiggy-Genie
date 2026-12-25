@@ -10,11 +10,11 @@ Use the web app for the live link. MCP takes authenticated Streamable HTTP POST 
 
 ## What you built, in 3 lines
 
-Copy only the three lines inside the block. **305 characters** including two LF line breaks, excluding the trailing newline. Limit 600.
+Copy only the three lines inside the block. **322 characters** including two LF line breaks, excluding the trailing newline. Limit 600.
 
 ```text
-Twiggy Genie lets people order simulated meals in chat or through an authenticated MCP client.
-Both use the same tools to check diet, allergens, budget and ETA, then show a preview before checkout.
+Twiggy Genie lets you order simulated meals in chat or through eight authenticated MCP tools.
+Ask for your usual, review current prices and dietary checks, then confirm before ordering. Live updates appear in chat.
 The live run passed 34/40 sample intents under our strict scorer, with zero observed constraint violations.
 ```
 

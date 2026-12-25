@@ -142,14 +142,17 @@ A preview expires after ten minutes, another preview or any cart change. Repeati
 | M6 official evals | 40 run live, 34 passed under the unchanged checkout scorer. [Per-intent evidence](docs/EVAL_RESULTS.md) |
 | Engineering | Live deployment. Long-term uptime through January remains unverified. |
 | G1 streaming and trace | Live SSE progress, tool arguments, short results, errors and reply chunks |
-| G3 tracking in chat | Partial. No server push. Active orders poll every 15 seconds while the tab is visible. Polls pause after 90 seconds without interaction. Click or type to resume. |
-| G2 memory and bonus work | Not implemented |
+| G3 tracking in chat | Verified live. Short SSE streams push changes while active. A failed stream falls back to 15-second polls. Hidden tabs and 90 seconds of inactivity pause tracking. Click or type to resume. |
+| G2 preference memory | Verified live. Ask “my usual” with an empty cart. Type “preview usual” to review the current quote, then “yes” to order. |
+| Bonus features | Not implemented |
 
 See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md).
 
+Genie suggests one dish from your last 20 non-cancelled orders, including active orders. Frequency wins and the latest order breaks ties. A new demo starts with no history. Use the same account to return. Genie checks today’s menu, diet, allergens, ETA and budget for the full quantity before offering a dish and again before preview. An offer never approves checkout.
+
 ## Verification and eval results
 
-All 44 Vitest tests passed locally and in a fresh public clone. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#25-december--live-paraphrases) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
+All 50 Vitest tests passed locally in a clean clone with the final tests applied. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#25-december--live-paraphrases) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
 
 | Real conversation | Observed trace and outcome |
 |---|---|
@@ -162,18 +165,18 @@ All 44 Vitest tests passed locally and in a fresh public clone. [Live audit](doc
 
 ### Official live evals · 25 December 2026
 
-| Metric | Live run on a26418b |
+| Metric | Live run on 8d0c6e6 |
 |---|---:|
 | Strict checkout scorer | 34/40 (85%) |
-| Manual expectation-key interpretation | 36/40 (90%) |
+| Earlier manual interpretation (a26418b) | 36/40 (90%) |
 | Tasks with observed constraint violations | 0/40 |
 | Tasks interrupted by client transport failures | 0/40 |
-| MCP results | 201 total, 5.025 per task |
-| End-to-end latency p50 / p95 | 2,156 / 4,222 ms |
-| Gemini input / output including thinking | 11,672 / 946 tokens |
-| Free tier / estimated paid equivalent | ₹0 / US$0.005867 |
+| MCP results | 207 total, 5.175 per task |
+| End-to-end latency p50 / p95 | 2,246 / 5,767 ms |
+| Gemini input / output including thinking | 11,672 / 979 tokens |
+| Free tier / estimated paid equivalent | ₹0 / US$0.005949 |
 
-[All 40 rows](docs/EVAL_RESULTS.md) include 20 placed orders. The [original run](docs/EVAL_BASELINE.md) scored 33/40. Mumbai ID 8 now placed two portions for ₹818. The [independent audit](docs/EVAL_FAILURES.md#verification-pass--23-december-evening) found six unavailable requests. IDs 20 and 34 met their two safety limits on refusal. Counting those separately yields **36/40 by our reading of the supplied keys**. The scorer still requires checkout for those tasks. Neither number is an organizer score.
+[All 40 rows](docs/EVAL_RESULTS.md) include 21 placed orders. The [original run](docs/EVAL_BASELINE.md) scored 33/40. Mumbai ID 8 now placed two portions for ₹818. The [independent audit](docs/EVAL_FAILURES.md#verification-pass--23-december-evening) found six unavailable requests. IDs 20 and 34 met their two safety limits on refusal. Counting those separately yields **36/40 by our reading of the supplied keys**. The scorer still requires checkout for those tasks. Neither number is an organizer score.
 
 The [independent MCP simulator](docs/EVAL_FAILURES.md) passed **15/15** against production, including all seven allergens, four diets, nine closed restaurants, eight injected descriptions and a real expired confirmation. These are our scenarios. The competition's private tests remain unknown.
 
@@ -183,6 +186,7 @@ npm run eval -- "$BASE"
 npm run eval -- "$BASE" --report
 npm run eval -- "$BASE" --ids=8,15,22,29,36
 npm run hidden-sim -- "$BASE"
+node --import tsx scripts/check-usual-tracking.ts "$BASE"
 npm run audit:intents
 node --import tsx scripts/evals/paraphrases.ts "$BASE"
 ```
@@ -216,3 +220,5 @@ Codex independently audited all seven original misses, checked sleep and Vercel 
 On 24 December Codex removed the automated probes and added idle tracking tests. A local Chrome run verified the request counts before and after inactivity and cancellation. See [the decision](docs/DECISIONS.md#2026-12-24--protect-neon-free-compute).
 
 On 25 December Codex implemented shared request limits and tested Gemini failures, ran the [live audit](docs/LIVE_AUDIT.md), fixed interpretation misses and repeated the live checks. The first post-paraphrase run scored 32/40. The [failure log](docs/EVAL_FAILURES.md) preserves that result and the limits of the diagnosis. The official scorer was unchanged.
+
+In the final build on 25 December, Codex implemented and tested preference memory, bounded SSE tracking and Gemini temperature zero. The live rerun missed the same six intent IDs. Tool calls rose from 201 to 207 and p95 latency rose from 4,222 to 5,767 ms. These runs do not isolate the cause. See [live feature checks](docs/LIVE_AUDIT.md) and [AI usage](docs/AI_USAGE.md).
