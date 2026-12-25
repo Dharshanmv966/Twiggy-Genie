@@ -238,3 +238,18 @@ test('both nut categories are excluded even when the plan omits them', async () 
   expect(r.text).toContain('no tree_nut')
   expect(r.text).toContain('no peanut')
 })
+
+test('vague praise needs clarification and a literal dish needs no invented cuisine', async () => {
+  const chat = await session({ city: 'Hyderabad', diet: 'nonveg', allergens: [] })
+  plan.mockImplementation(async (text: string) =>
+    text.includes('nice')
+      ? { action: 'search' }
+      : { action: 'add', dish: 'Chicken Biryani', cuisine: 'Indian' },
+  )
+  expect((await chat('something nice')).tools).toEqual(['view_cart'])
+  const menu = await chat('chicken biryani for two')
+  expect(menu.text).toContain('Chicken Biryani')
+  const pick = await chat(menu.text.match(/D[0-9]{4}/)[0])
+  expect(pick.cart.items[0].quantity).toBe(2)
+  expect(pick.cart.items[0].name).toContain('Chicken Biryani')
+})

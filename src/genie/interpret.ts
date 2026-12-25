@@ -5,6 +5,8 @@ import type { Emit } from './client.js'
 // No tool output, address, profile or history goes to Gemini.
 export async function interpret(text: string, model: Provider, emit: Emit): Promise<Plan> {
   const lower = text.toLowerCase().trim()
+  if (/^(?:get me )?(?:something|anything) (?:nice|good|tasty|delicious)[.!?]?$/.test(lower))
+    return { action: 'clarify' }
   if (/^(?:something |a )?(?:lighter|light)(?: meal)?[.!]?$/.test(lower))
     return { action: 'add', cuisine: 'Healthy' }
   if (/^(?:a |the )?cheaper (?:one|option)[.!]?$/.test(lower)) return { action: 'swap' }
@@ -79,6 +81,9 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
     delete p.cuisine
   }
   const servings = lower.match(/\bfor (one|two|three|[1-9]\d?)\b(?!\s*(?:min|rupees|rs|hours))/)
+  // A literal dish plus portion count leaves no separate cuisine request.
+  if (servings && p.dish && lower === p.dish.trim().toLowerCase() + ' ' + servings[0])
+    delete p.cuisine
   if (servings && !p.quantity)
     p.quantity = Number(servings[1]) || ['', 'one', 'two', 'three'].indexOf(servings[1])
   const price = lower.match(

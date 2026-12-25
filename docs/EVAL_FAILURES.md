@@ -114,3 +114,9 @@ The new run had 0/40 tasks with client transport failures versus 4/40 previously
 | 29 dairy-free under ₹350 | Returned choices | Use a preview for “I want a meal” with explicit restrictions. |
 
 The same suite on 913d6b4 passed **30/30** live. The cheaper swap went from ₹409 to ₹272, the rice-only cart contained D0606 and the cancellation returned CANCELLED. Reproduce with `node --import tsx scripts/evals/paraphrases.ts https://twiggy-genie-nine-phi.vercel.app`. These are project cases, separate from the 40 official intents.
+
+## 25 December · Full runs before the final check
+
+The audit on edf4f2c scored 34/40 strict with no observed violations. Intent 12 had a client timeout before approval after 256,376 ms. The runner restarted that task with a new user. The first full run after the paraphrase work (1226f8c) scored **32/40 strict**, zero observed violations and zero client transport errors. It used 197 calls (4.925/task), p50 2,150 ms, p95 7,192 ms and 12,990 reported tokens. These are full runs, not subsets of the later score.
+
+Two additional misses were 4 and 22. For “something nice” a selection let the simulated user pick D0051 and approve an order instead of clarifying the preference. For “chicken biryani for two” in Hyderabad, the no-match fallback offered D0827, D0829 and D0830 despite 20 open matching items. Live probes immediately afterwards returned the right clarification and two correct selections. The saved benchmark omits raw model plans, so the cause of the exact production miss is uncertain. Mocking a search for vague praise and a literal dish with an inferred “Indian” cuisine reproduced both outcomes, including the same three fallback IDs. Genie now clarifies vague praise directly and discards an extra cuisine only when the entire request is the literal dish plus a serving count. No expectation or scoring change.
