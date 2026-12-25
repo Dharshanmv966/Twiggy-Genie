@@ -29,7 +29,12 @@ export async function seed(db: DB) {
         [JSON.stringify(items)],
       )
       await tx.query('INSERT INTO migrations VALUES (1)')
-    } else if (rows[0].version !== 1) throw Error('Unsupported schema')
+    } else if (![1, 2].includes(Number(rows[0].version))) throw Error('Unsupported schema')
+    if (rows[0]?.version !== 2) {
+      for (const sql of readFileSync('migrations/002_limits.sql', 'utf8').split(';'))
+        if (sql.trim()) await tx.query(sql)
+      await tx.query('INSERT INTO migrations VALUES (2)')
+    }
     if (!(await ready(tx))) throw Error('Incomplete catalogue')
   })
 }

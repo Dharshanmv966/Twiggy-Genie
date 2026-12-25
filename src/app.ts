@@ -1,5 +1,6 @@
 import express, { type ErrorRequestHandler } from 'express'
-import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
+import { address, quota } from './limits.js'
 import { z } from 'zod'
 import { ready, dish, restaurant, type DB } from './db.js'
 import {
@@ -22,7 +23,9 @@ import { provider, type Provider } from './genie/provider.js'
 import { mcp } from './mcp.js'
 const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof Problem)
-    return res.status(err.status).json({ code: err.code, message: err.message, next_step: err.message })
+    return res
+      .status(err.status)
+      .json({ code: err.code, message: err.message, next_step: err.message })
   if (err instanceof z.ZodError)
     return res.status(400).json({
       code: 'INPUT',
@@ -41,8 +44,7 @@ export function app(db: DB, vercel = false, model: Provider = provider) {
       windowMs: 60000,
       limit,
       keyGenerator(req) {
-        const edge = vercel ? req.get('x-forwarded-for')?.split(',')[0].trim() : undefined
-        return ipKeyGenerator(edge || req.socket.remoteAddress || 'unknown')
+        return address(req, vercel)
       },
     })
   }
@@ -64,17 +66,17 @@ export function app(db: DB, vercel = false, model: Provider = provider) {
   })
   api.use(perMinute(600))
   api.use(express.json({ limit: '64kb' }))
-  api.post('/api/eval/token', perMinute(90), async (req, res) => {
+  api.post('/api/eval/token', quota(db, vercel, 'token'), async (req, res) => {
     authReply(req, res, await createUser(db, profile.parse(req.body)), vercel, 200)
   })
   const attempts = perMinute(12)
-  api.post('/api/signup', attempts, async (req, res) => {
+  api.post('/api/signup', quota(db, vercel, 'signup'), async (req, res) => {
     authReply(req, res, await register(db, signup.parse(req.body)), vercel, 201)
   })
   api.post('/api/login', attempts, async (req, res) => {
     authReply(req, res, await login(db, credentials.parse(req.body)), vercel, 200)
   })
-  api.post('/genie', perMinute(50), genie(model, vercel))
+  api.post('/genie', quota(db, vercel, 'chat'), genie(model, vercel))
   api.post('/logout', (req, res) => {
     if (req.get('x-genie') !== '1') return res.sendStatus(403)
     res.clearCookie('twiggy').sendStatus(204)

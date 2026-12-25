@@ -1,3 +1,4 @@
+import { chatToken } from '../limits.js'
 import { createHmac } from 'node:crypto'
 import type { Request, Response, RequestHandler } from 'express'
 import { z } from 'zod'
@@ -32,9 +33,7 @@ const input = z.strictObject({
 })
 export function genie(model: Provider, vercel: boolean): RequestHandler {
   return async (req, res) => {
-    const token =
-      /(?:^|;\s*)twiggy=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1] ??
-      req.get('authorization')?.match(/^Bearer ([\w-]+)$/)?.[1]
+    const token = chatToken(req)
     if (!token || req.get('x-genie') !== '1') return res.sendStatus(401)
     const { message, state, poll } = input.parse(req.body)
     const previous = read(state, token)
