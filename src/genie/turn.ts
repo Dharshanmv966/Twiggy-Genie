@@ -1,3 +1,4 @@
+import type { usual } from './usual.js'
 import type { Plan, Provider } from './provider.js'
 import { interpret } from './interpret.js'
 import { Refusal, type Call, type Cart, type Dish, type Emit, type Order } from './client.js'
@@ -10,6 +11,7 @@ type Limits = {
 }
 export type State = {
   selection?: { ids: string[]; quantity: number }
+  offer?: string
   preview?: string
   ack?: boolean
   limits?: Limits
@@ -51,7 +53,10 @@ function merge(old: Limits, p: Plan): Limits {
   return result
 }
 
-export async function turn(text: string, previous: State, call: Call, model: Provider, emit: Emit) {
+export async function turn(
+  text: string, previous: State, call: Call, model: Provider, emit: Emit,
+  remember: () => ReturnType<typeof usual>,
+) {
   let cart = await call('view_cart')
   emit({ cart })
   const state: State = { orderId: previous.orderId, limits: previous.limits }
@@ -131,6 +136,29 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
         order_id: state.orderId,
       })
       return finish('Order status · ' + order.status.replaceAll('_', ' '), order)
+    }
+    if (/^(?:(?:order|get|show|preview) )?(?:my |the )?usual[.!?]?$/i.test(text)) {
+      if (cart.items.length) return ask('Your cart has items. Review it before starting your usual?')
+      const past = await remember()
+      if (!past) return ask('No past meals to suggest yet. What would you like?')
+      const { id, quantity, restaurant } = past
+      const key = id + '/' + quantity
+      const limits = state.limits ?? {}
+      const [shop] = (await call('search_restaurants', {
+        ...limits, restaurant_id: restaurant,
+      })).restaurants
+      const dish = shop?.dishes.find((d) => d.id === id)
+      const cap = Math.min(cart.constraints.budget, limits.max_price ?? Infinity)
+      if (!dish || dish.price_paise * quantity > Math.round(cap * 100))
+        return ask('I can’t verify your usual against today’s menu, preferences and budget. Try another meal?')
+      if (/^preview /i.test(text) && previous.offer === key) {
+        cart = await call('add_to_cart', { dish_id: id, quantity, limits })
+        return await preview()
+      }
+      state.offer = key
+      return ask('Your usual from ' + shop.name + '? ' + quantity + ' × ' + dish.name +
+        ' (' + id + ') · ' + money(dish.price_paise * quantity) + ' · ' + dish.eta_minutes +
+        ' min. Type “preview usual” to review it.')
     }
     const p = await interpret(text, model, emit)
     // A named request must never turn into an unrestricted first-match order.

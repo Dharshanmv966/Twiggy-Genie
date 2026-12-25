@@ -1,3 +1,5 @@
+import type { DB } from '../db.js'
+import { usual } from './usual.js'
 import { chatToken } from '../limits.js'
 import { createHmac } from 'node:crypto'
 import type { Request, Response, RequestHandler } from 'express'
@@ -31,7 +33,7 @@ const input = z.strictObject({
   state: z.string().max(4096).default(''),
   poll: z.boolean().optional(),
 })
-export function genie(model: Provider, vercel: boolean): RequestHandler {
+export function genie(model: Provider, vercel: boolean, db: DB): RequestHandler {
   return async (req, res) => {
     const token = chatToken(req)
     if (!token || req.get('x-genie') !== '1') return res.sendStatus(401)
@@ -62,7 +64,7 @@ export function genie(model: Provider, vercel: boolean): RequestHandler {
           send({ order: await session.call('track_order', { order_id: previous.orderId }) })
         return
       }
-      const result = await turn(message, previous, session.call, model, send)
+      const result = await turn(message, previous, session.call, model, send, () => usual(db, token))
       const payload = Buffer.from(JSON.stringify(result.state)).toString('base64url')
       send({ cart: result.cart })
       for (const delta of result.reply.match(/.{1,28}(?:\s|$)|\S+\s*/gs) ?? []) {

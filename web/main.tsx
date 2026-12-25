@@ -34,6 +34,7 @@ const prompts = [
   { title: 'Quick lunch', text: 'Find me lunch within 30 minutes', icon: Clock3 },
   { title: 'On a budget', text: 'Show me meals under ₹250', icon: Wallet },
   { title: 'Pick for me', text: 'Pick a vegetarian dish from Dosa Junction 7', icon: Leaf },
+  { title: 'My usual', text: 'My usual', icon: ReceiptText },
 ]
 type Message = { user: string; reply: string; trace: EventData[]; progress?: string }
 const amount = (p: number) => '₹' + p / 100

@@ -76,7 +76,7 @@ export function app(db: DB, vercel = false, model: Provider = provider) {
   api.post('/api/login', attempts, async (req, res) => {
     authReply(req, res, await login(db, credentials.parse(req.body)), vercel, 200)
   })
-  api.post('/genie', quota(db, vercel, 'chat'), genie(model, vercel))
+  api.post('/genie', quota(db, vercel, 'chat'), genie(model, vercel, db))
   api.post('/logout', (req, res) => {
     if (req.get('x-genie') !== '1') return res.sendStatus(403)
     res.clearCookie('twiggy').sendStatus(204)

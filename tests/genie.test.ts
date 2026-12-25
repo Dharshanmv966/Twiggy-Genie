@@ -253,3 +253,41 @@ test('vague praise needs clarification and a literal dish needs no invented cuis
   expect(pick.cart.items[0].quantity).toBe(2)
   expect(pick.cart.items[0].name).toContain('Chicken Biryani')
 })
+
+test('usual is private, uses current prices and requires a fresh preview and yes', async () => {
+  const a = await session()
+  const b = await session()
+  await a('2 D0604')
+  await a('yes')
+  expect((await b('my usual')).text).not.toContain('D0604')
+  const offer = await a('my usual')
+  expect(offer.text).toMatch(/Your usual from .*D0604.*₹544/)
+  expect(offer.cart.items).toEqual([])
+  expect((await a('yes')).tools).not.toContain('place_order')
+  await a('my usual')
+  await db.query("UPDATE dishes SET price_paise=30000 WHERE id='D0604'")
+  try {
+    const preview = await a('preview usual')
+    expect(preview.preview).toBe(true)
+    expect(preview.cart.total_paise).toBe(60000)
+    expect(preview.tools).not.toContain('place_order')
+    expect((await a('yes')).order.status).toBe('PLACED')
+  } finally {
+    await db.query("UPDATE dishes SET price_paise=27200 WHERE id='D0604'")
+  }
+})
+
+test('a newly declared dairy allergy blocks even an already offered usual', async () => {
+  const a = await session()
+  await a('D0604')
+  const placed = await a('yes')
+  expect((await a('my usual')).text).toContain('D0604')
+  await db.query("UPDATE users SET profile=$1 WHERE id=(SELECT user_id FROM orders WHERE id=$2)",
+    [JSON.stringify({city:'Bengaluru', diet:'veg', allergens:['dairy']}), placed.order.order_id])
+  for (const message of ['preview usual', 'my usual', 'yes']) {
+    const reply = await a(message)
+    expect(reply.text).not.toContain('D0604')
+    expect(reply.cart.items).toEqual([])
+    expect(reply.preview).toBe(false)
+  }
+})
