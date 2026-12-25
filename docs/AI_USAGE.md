@@ -112,3 +112,7 @@ GitHub returned public and 2026-12-21T04:58:29Z. Codex cloned 4d802b2 into a sec
 ## 2026-12-25 · Codex · Final measurements
 
 Codex ran the full benchmark and preserved the 32/40 result in EVAL_FAILURES.md. Live repeat probes varied. Mock plans reproduced the two new misses and a new regression test failed for each before the fixes. The original plan for ID 22 was unavailable. Codex verified 20 open Hyderabad matches in the supplied data. After a26418b, npm test passed 44/44 both locally and in another fresh public clone. The final public runs gave 15/15 simulator checks, 30/30 paraphrases and 34/40 strict, with zero observed violations. Codex counted 40 distinct IDs, 79 turns, 20 orders, 201 tool results and 12,618 reported tokens. Checking the saved refusal options against raw prices and allergens gave the separate manual 36/40 interpretation. No owner judgement or private score implied.
+
+## 2026-12-25 · Codex · Walkthrough and submission
+
+Codex refreshed the walkthrough, checked line references against the checkout and wrote a counted three-line draft using final strict results. The owner still needs to rehearse and attest personally. No submission, second network test or Hinglish implementation. The strict score and optional memory and push checks were not fully green.

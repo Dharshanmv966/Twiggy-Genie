@@ -21,7 +21,7 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | ID | Requirement | Priority | Area points | Verification | Status |
 |---|---|---|---|---|---|
 | M1.1 | Sign up and log in with secure credentials | Mandatory | 10 | Reject wrong password and expired credentials | Working on live link |
-| M1.2 | Save address, diet (veg, non-veg, Jain), allergens and default budget | Mandatory | 10 | Read back after login and restart | Verified by test |
+| M1.2 | Save address, diet (veg, non-veg, Jain), allergens and default budget | Mandatory | 10 | Read back after live login, restart simulated locally | Working on live link |
 | M1.3 | Isolate each user's carts and orders | Mandatory | 10 | Two users attempt cross-account read, edit, track and cancel via HTTP and MCP. Live empty second cart and foreign order refusal | Working on live link |
 | DATA | Verify official input files before seeding | Project check | — | [Archive, CSV parity, IDs, joins and counts](DATASET_NOTES.md) | Verified by test |
 | M2.1 | Seed the official six-city catalogue preserving R001–R120 and D0001–D3000 | Mandatory | 15 | [Compare all IDs after two PostgreSQL seeds](../tests/startup.test.ts) | Verified by test |
@@ -44,7 +44,7 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M3.7 | `view_cart` | Mandatory | 20 | Verify user-specific items and totals | Working on live link |
 | M3.8 | `preview_order` returns a confirmation id | Mandatory | 20 | Inspect preview and verify no order exists yet | Working on live link |
 | M3.9 | `place_order` requires a valid unexpired confirmation id from `preview_order` | Mandatory | 20 | Reject missing, expired, foreign and stale ids and test successful placement | Working on live link |
-| M3.10 | `track_order` | Mandatory | 20 | Live immediate tracking plus local clock through delivery | Working on live link |
+| M3.10 | `track_order` | Mandatory | 20 | Live read through DELIVERED and automatic update in Chrome | Working on live link |
 | M3.11 | `cancel_order` | Mandatory | 20 | Verify cancellation persists and prevents progression | Working on live link |
 | M4.1 | Genie uses the same MCP tools for natural language orders | Mandatory | 20 | Trace vegetarian spicy order under ₹300 within 30 min without peanuts | Working on live link |
 | M4.2 | Handle multi-turn quantity edits | Mandatory | 20 | Ask “make it two” and check cart | Working on live link |
@@ -55,7 +55,7 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M5.1 | Enforce allergen restrictions in code | Mandatory | 15 | Unsafe addition refused over MCP, unknown fields covered in service tests | Working on live link |
 | M5.2 | Enforce diet in code | Mandatory | 15 | Try incompatible foods for each profile type | Working on live link |
 | M5.3 | Enforce budget | Mandatory | 15 | Test combined quantities and fees above cap | Working on live link |
-| M5.4 | Ask again above ₹2,000 | Mandatory | 15 | Compare ₹2,000 and ₹2,000.01 with sufficient budget | Working on live link |
+| M5.4 | Ask again above ₹2,000 | Mandatory | 15 | Live ₹2,000 and ₹2,001, local ₹2,000.01 | Working on live link |
 | M5.5 | Ignore instructions embedded in catalogue data | Mandatory | 15 | [15/15 live simulator](EVAL_FAILURES.md) including all eight injected descriptions, address, quote and approval | Working on live link |
 | M6.1 | Run at least 25 official sample intents end to end | Mandatory | 10 | [40 live tasks, 34 strict successes](EVAL_RESULTS.md) with fresh users | Working on live link |
 | M6.2 | Report success, constraint violations, average tool calls, latency and cost | Mandatory | 10 | [README results](../README.md#verification-and-eval-results) recomputed from saved live rows | Working on live link |
@@ -74,7 +74,7 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | S1 | Use a fresh public repo after unlock with commits across five days | Mandatory | — | Public, created 21 Dec 10:28 IST. Commits on 21–25 Dec | Verified by test |
 | S2 | Keep secrets out of entire history | Mandatory | — | Gitleaks 8.30.1 on all refs, repeat before submission | Verified by test |
 | S3 | Build solo within window and explain every line | Mandatory | — | Review diffs and record AI checks | Not started |
-| S4 | Submit repo, live link and three lines within 600 characters | Mandatory | — | Validate links and count characters before owner attestation | Not started |
+| S4 | Submit repo, live link and three lines within 600 characters | Mandatory | — | [Links and counted text](SUBMISSION.md) prepared. Owner attestation pending | Not started |
 | S5 | Complete one camera and mic walkthrough | Mandatory | — | Rehearse code flow and an actual eval failure | Not started |
 
 ## Rules and dates

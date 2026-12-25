@@ -2,6 +2,10 @@
 
 Rehearse with a fresh demo account and fictional data. Start with the order, then show one failed attempt. Leave time to explain what the tests cannot prove.
 
+## Rehearsal plan
+
+Spend five minutes on the live order, five on the transaction and guardrails, three on the eval miss, and the remaining time on trade-offs and AI use. Keep [live evidence](LIVE_AUDIT.md), [failure notes](EVAL_FAILURES.md) and [the AI log](AI_USAGE.md) open.
+
 ## 1. Follow one order
 
 1. In [the React app](../web/main.tsx), ask for something spicy, vegetarian, peanut-free, under ₹300 and within 30 minutes. [The browser client](../web/api.ts) posts to `/genie` and reads streamed events.
@@ -32,23 +36,33 @@ Open [the original run](EVAL_BASELINE.md) at ID 8. The agent found no Mumbai chi
 
 1. [commerce.ts, cart, line 59](../src/commerce.ts#L59) sets requires_second_ack only above 200,000 paise. Exactly ₹2,000 needs one approval. The profile budget still wins.
 2. For a ₹5,000 profile, eight D0604 cost ₹2,176. [preview](../src/commerce.ts#L109) stores the quote with prompted initially zero.
-3. The [yes branch](../src/genie/turn.ts#L96) sends confirmed=true with second_ack=false. [place, lines 137–178](../src/commerce.ts#L137-L178) checks owner, retry key, expiry and quote. An attempt to send the second acknowledgement first fails with EARLY_ACK.
-4. The first normal approval updates prompted to 1 and returns null from the transaction. SECOND_ACK is raised **after commit**. Throwing inside would roll back the prompt. No order exists yet.
-5. Search for `e.code === 'SECOND_ACK'` in [turn.ts, line 246](../src/genie/turn.ts#L246). Genie retains the same preview and records ack=true in signed conversation state. Replaying the first request still lacks the second acknowledgement.
+3. The [yes branch](../src/genie/turn.ts#L101-L108) sends confirmed=true with second_ack=false. [place, lines 137–178](../src/commerce.ts#L137-L178) checks owner, retry key, expiry and quote. An attempt to send the second acknowledgement first fails with EARLY_ACK.
+4. The first normal approval [updates prompted to 1](../src/commerce.ts#L155-L160) and returns null from the transaction. [SECOND_ACK at line 177](../src/commerce.ts#L177) is raised **after commit**. Throwing inside would roll back the prompt. No order exists yet.
+5. Search for `e.code === 'SECOND_ACK'` in [turn.ts, line 265](../src/genie/turn.ts#L265-L273). Genie retains the same preview and records ack=true in signed conversation state. Replaying the first request still lacks the second acknowledgement.
 6. A second standalone yes sends second_ack=true. Only then can the transaction insert the order. In the live replay check, concurrent second approvals returned one order ID. The test cancelled it.
 
 ## 7. Empty and missing allergen data
 
 An explicit [] means the dataset declares none. Missing or malformed information is unknown and cannot satisfy an allergy restriction. See eligible in [catalogue.ts](../src/catalogue.ts). A vegetarian flag alone says nothing about peanuts. No catalogue record proves the absence of cross-contact.
 
-## 8. What to improve
+## 8. Why a sleeping database is fine
+
+[Commerce lines 123–132](../src/commerce.ts#L123-L132) read placed_at, step_seconds and cancelled_at. Divide elapsed seconds by the saved duration, round down and cap the index at four. After 125 seconds with 60-second steps, the index is two, PREPARING. Cancellation takes precedence. A request after sleep sees the correct stage without a worker advancing rows. All five states were sampled live. The browser uses polling with SSE replies and appends changed statuses. Hidden tabs and idle users can miss a stage.
+
+A keep-warm ping would wake Neon and consume free compute even without orders. The health workflow is manual. [Request counters](../src/limits.ts) expire on writes. Plain eval creation allows 120 per IP per minute, chat 100 per IP and 30 per token. A user can clear a demo cookie, so it cannot replace the IP limit. Gemini may return 429, 503 or time out. After bounded recovery a failed plan leaves the cart unchanged. Commands such as view cart, make it two and track can go directly to the tools.
+
+## 9. How to explain the numbers
+
+The final [40 rows](EVAL_RESULTS.md) give 34 strict successes, zero observed violations, 201 tool results and 20 orders. Only counting the safety keys for two safe refusals gives 36. Do not present that interpretation as the primary result. The 15 MCP cases and 30 paraphrases were separate. For an AI judgement example, the first paraphrase run passed 17. “Remove the paneer” left paneer and rice together. A unique name word now selects one line, and the structured rerun kept only D0606. Codex generated the tests and fixes. Explain how the independent catalogue, rejected tool calls and browser observations checked the output.
+
+## 10. What to improve
 
 Persist redacted timing evidence longer, test more ambiguous phrasing, give the user clearer ways to change constraints, and monitor free database consumption. Health checks are manual to protect free compute. An outage can go unnoticed. A city-average destination is approximate. The model can still misclassify requests. A failed checkout response warrants an identical retry or an order check before any new checkout.
 
-## 9. Claims to avoid
+## 11. Claims to avoid
 
-- Never claim a perfect score, the private grader's result, guaranteed uptime through January, or an exact cause for each historical network failure.
+- Never claim preference memory, perfect language understanding, a perfect score, the private grader's result, guaranteed uptime through January, or an exact cause for each historical network failure.
 - Never claim every client UI was tested. Inspector and SDK evidence differ from configuration instructions for Cursor and Claude Desktop.
-- Never claim testing from a fresh incognito device, five days of commits, owner rehearsal or submission until independently completed.
+- Git shows commits on all five days. Chrome used an isolated profile on the same machine. Do not claim a separate device or network, owner rehearsal or submission without doing those steps.
 - Never claim all dietary information is known, real food safety, real delivery, or that an external assistant cannot misrepresent user consent.
 - Never claim a continuous status push connection, production-scale concurrency tests, paid hosting, bonus features or zero AI assistance. Explain the [AI usage record](AI_USAGE.md) accurately.
