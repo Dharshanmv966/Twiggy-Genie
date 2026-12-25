@@ -92,3 +92,25 @@ The old runner grouped timeout and fetch errors into one message, then retried e
 Client suspension is the strongest explanation. These are correlations, not per-request timestamps. There is no surviving evidence that Gemini quota, a Vercel deadline or a Neon wake caused those four events. The rerun used a temporary Mac idle-sleep inhibitor. No permanent power settings changed. Vercel runtime logs from 15:30:48 to 15:35:23 UTC recorded one Gemini 503 at 15:32:51. The planning retry recovered. No 429, function timeout or transient DB retry was logged. A slow successful database wake cannot be ruled out.
 
 The new run had 0/40 tasks with client transport failures versus 4/40 previously. The 79 chat turns and 40 token requests completed. A separate live ₹2,176 replay test repeated the first yes without placement, sent concurrent second approvals and got the same order ID twice, then cancelled it. The new runner retries an interrupted approval on the original session and stops that task if the result is still unknown.
+
+## 25 December · Live paraphrases
+
+[30 structured cases](../scripts/evals/paraphrases.ts) use a fresh eval user per case with the demo diet, exclusions and budget. Case 3 uses Mumbai for its Healthy restaurants, the rest use Bengaluru. Checks cover structured questions, IDs, tool arguments, prices, cart contents, preview and order state. No reply matching. Initial score **17/30**. The table lists every initial miss. A choice instead of a preview counts as a miss here even when safe.
+
+| Case | Observed | Change in Genie |
+|---|---|---|
+| 1 two of them | Asked and kept one | Set count on a uniquely identified item. |
+| 3 something lighter | No match | Map lighter to Healthy. |
+| 4 cheaper one | Offered choices, kept ₹409 | Filter same-restaurant replacements below the current price. |
+| 5 no nuts | Asked, empty cart | Enforce both nut exclusions in the plan and accept an allergen-only preference. |
+| 6 jain please | Asked, empty cart | Recognise the standalone Jain preference. |
+| 7 remove the paneer | Left both lines | Match a unique name word, keep the rice. |
+| 8 actually cancel that | Asked, no cancellation | Route to the recent order when unambiguous. |
+| 9 what's my order status | Asked, no lookup | Route status questions to tracking. |
+| 11 ordr smth spicy | Returned choices | Expand the two abbreviations and recognise the direct ordering request. |
+| 12 long vegetarian request | Returned choices | Interpret “Can you get me something” as an order request subject to filters. |
+| 15 one more please | Left quantity at one | Increment a single line. |
+| 27 gluten-free vegetarian | Returned choices | Use a preview for “give me something” with explicit preferences. |
+| 29 dairy-free under ₹350 | Returned choices | Use a preview for “I want a meal” with explicit restrictions. |
+
+The same suite on 913d6b4 passed **30/30** live. The cheaper swap went from ₹409 to ₹272, the rice-only cart contained D0606 and the cancellation returned CANCELLED. Reproduce with `node --import tsx scripts/evals/paraphrases.ts https://twiggy-genie-nine-phi.vercel.app`. These are project cases, separate from the 40 official intents.

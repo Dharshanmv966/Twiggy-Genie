@@ -100,3 +100,7 @@ Codex wrote the migration, limits and tests in a temporary clean checkout of mai
 ## 2026-12-25 · Codex · Live audit
 
 Codex ran the public SDK, Inspector, Chrome in an isolated profile, 15 simulator scenarios and 40 official tasks. See LIVE_AUDIT.md. A first ₹2,000 test used the wrong city for R005 and correctly got UNAVAILABLE. The test now looks up the city. The first lifecycle sample skipped PREPARING after a time gap. Repeating with a temporary local sleep inhibitor observed all five states. No change to deployed timers. The audit found no preference memory or true server push. No human rehearsal, second network or private grader was used.
+
+## 2026-12-25 · Codex · Paraphrases
+
+Codex chose 30 phrasings, wrote the structured assertions and recorded all 13 initial misses in EVAL_FAILURES.md. Three new local tests failed first. One still failed because the turn controller treated an allergen-only request as vague even after extraction. After correction the build and 43 tests passed. The same live cases passed 30/30. No scorer, official sample, MCP contract or commerce change. The owner did not supply expected responses for the custom cases.
