@@ -104,3 +104,7 @@ Codex ran the public SDK, Inspector, Chrome in an isolated profile, 15 simulator
 ## 2026-12-25 · Codex · Paraphrases
 
 Codex chose 30 phrasings, wrote the structured assertions and recorded all 13 initial misses in EVAL_FAILURES.md. Three new local tests failed first. One still failed because the turn controller treated an allergen-only request as vague even after extraction. After correction the build and 43 tests passed. The same live cases passed 30/30. No scorer, official sample, MCP contract or commerce change. The owner did not supply expected responses for the custom cases.
+
+## 2026-12-25 · Codex · Clean checkout
+
+GitHub returned public and 2026-12-21T04:58:29Z. Codex cloned 4d802b2 into a second temporary directory and used the README commands with a writable npm cache. npm ci --ignore-scripts installed 181 packages, build succeeded and 43/43 tests passed without credentials. Gitleaks 8.30.1 reported no leaks on the working tree and 46 commits across all refs with the two previously reviewed historical exclusions. A tar-pipe attempt scanned zero bytes and was discarded. A separate extracted tree also passed. Codex corrected outdated migration, per-instance quota and feature descriptions and removed unused NODE_ENV from the example. No history edits or owner attestations.

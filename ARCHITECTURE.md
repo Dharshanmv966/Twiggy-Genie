@@ -8,7 +8,7 @@ Official JSON → Zod → one-off migration and seed → PostgreSQL
 Express → bearer authentication → commerce → pg connection pool
 ```
 
-The [seed command](scripts/migrate.ts) takes a transaction-scoped advisory lock, applies the [schema](migrations/001_commerce.sql) and imports all rows before recording version 1. A failure rolls back. Repeating it validates the schema version and catalogue counts. [Startup](src/server.ts) opens a pool without importing files. Health returns 503 on unavailable storage or incorrect counts.
+The [seed command](scripts/migrate.ts) takes a transaction-scoped advisory lock, applies the [schema](migrations/001_commerce.sql) and imports all rows before recording version 1. [Migration 002](migrations/002_limits.sql) then adds request counters in the same transaction, also on upgrades from version 1. A failure rolls back. Repeating it validates the schema version and catalogue counts. [Startup](src/server.ts) opens a pool without importing files. Health returns 503 on unavailable storage or incorrect counts.
 
 | Table | Stored data |
 |---|---|
@@ -16,6 +16,7 @@ The [seed command](scripts/migrate.ts) takes a transaction-scoped advisory lock,
 | dishes | Official ID, indexed restaurant foreign key, integer paise and remaining fields as JSON |
 | users | Local ID, profile JSON with diet, city and allergens, integer budget in paise |
 | tokens | SHA-256 digest of a random 32-byte bearer credential, user foreign key, UTC expiry |
+| request_limits | Hashed scope and IP or session key, count and expiry with an expiry index |
 | accounts | Unique email and user ID, random salt and scrypt hash |
 | cart | Composite user and dish key, quantity |
 | previews | One random ID per owner, exact quote, expiry and second approval prompt state |
@@ -59,7 +60,7 @@ Tool summaries stream as calls complete. The final reply is assembled from verif
 
 ## Deployment and trade-offs
 
-[Vercel Hobby](vercel.json) routes API and MCP traffic to one Node function in Singapore near Neon Free. The shared duration limit is 60 seconds. React and its local fonts are bundled by esbuild into static assets. The Node handler serves SSE for each turn. Each instance limits its database pool to three connections. Rate limits are per instance. Neither compute service is guaranteed warm.
+[Vercel Hobby](vercel.json) routes API and MCP traffic to one Node function in Singapore near Neon Free. The shared duration limit is 60 seconds. React and its local fonts are bundled by esbuild into static assets. The Node handler serves SSE for each turn. Each instance limits its database pool to three connections. Login and the general ceiling are per instance. [Signup, token and chat limits](src/limits.ts) use atomic PostgreSQL upserts with cleanup on writes. This adds a database round trip but counters survive instance changes. Neither compute service is guaranteed warm.
 
 [Database access](src/db.ts) allows four seconds to connect and five seconds per query. A transient failure of an initial health, identity or city SELECT gets one more attempt after 200 ms. The retry excludes transactions and token issuance writes. For example, a lost placement response could follow a successful commit. Replaying writes blindly could duplicate an action. The [idle check](scripts/check-idle.ts) measures end-to-end authenticated initialization from outside Vercel.
 

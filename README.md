@@ -33,9 +33,13 @@ npm run seed
 npm start
 ```
 
-Run the seed once per new database. It imports the [official v1 dataset](data/twiggy_genie_v1/) atomically. Repeating it checks counts and leaves existing data intact. See [data caveats](docs/DATASET_NOTES.md). The API defaults to port 3000 and needs no writable storage. The earlier SQLite test file is unused.
+Run the seed on a new database and **before deploying a schema upgrade**, including migration 002 for shared request counters. It imports the [official v1 dataset](data/twiggy_genie_v1/) atomically. Repeating it checks counts and leaves existing data intact. See [data caveats](docs/DATASET_NOTES.md). The API defaults to port 3000 and needs no writable storage. The earlier SQLite test file is unused.
 
 Production deploys from GitHub main. Set DATABASE_URL and GEMINI_API_KEY as Sensitive for Production. Set GENIE_PROVIDER=gemini and GENIE_MODEL=gemini-3.5-flash-lite in both Vercel and your ignored .env. The API tests and mock conversations need no secrets. For real chat use an unbilled Google AI Studio project and put the same Gemini key in .env. Redeploy after setting Vercel variables. Keep secrets out of the browser bundle. A healthy catalogue gives HTTP 200 at /health. There is **no keep-warm job**. The [health workflow](.github/workflows/health.yml) runs only on manual dispatch. Letting Neon sleep protects the free compute allowance through 31 January 2027. The [cold-start check after ten idle minutes](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51058888679) measured about **2.3 seconds** for authenticated MCP initialization. This is one end-to-end sample. It cannot establish whether Neon had suspended or predict every request.
+
+### Quotas
+
+[Postgres counters](src/limits.ts) use one-minute windows. The grader gets 120 tokens per IP. Browser demo signup with X-Genie gets 60 per IP and 10 per browser. Account creation gets 12 per IP and 10 per browser. Chat permits 100 per IP and 30 per session, including active tracking. Cookies can be cleared, so the IP limit matters. Expired counters are removed during requests. There is no scheduled cleanup. If Gemini is busy, wait and retry. You can still use **view cart**, **make it two**, **remove that**, **yes** on a preview, **track** and **cancel my order**.
 
 ## Test access
 
@@ -129,23 +133,23 @@ A preview expires after ten minutes, another preview or any cart change. Repeati
 
 | Scope | Evidence |
 |---|---|
-| Catalogue and health | Live. Neon holds 120 restaurants and 3,000 dishes. The seed ID comparison was local. |
+| Catalogue and health | Live. Neon holds 120 restaurants and 3,000 dishes. Compared all open menu IDs live and all seed IDs locally. |
 | M1 auth and isolation | Live signup, login, eval tokens, separate carts and rejected foreign tracking |
-| M2 commerce | Live search, menu, cart, preview, placement, tracking and cancellation. Full lifecycle boundaries tested locally. |
+| M2 commerce | Live search, menu, cart, preview, placement, tracking and cancellation. All five stages observed live. |
 | M3 MCP | Live with all eight schemas and tools. Verified with the SDK and Inspector CLI. |
 | M4 Genie | Live ordering, quantity edits, atomic swaps, removal, clarification and explicit confirmation |
 | M5 guardrails | Live diet, allergen, budget and second approval checks. R007 verified in live chat. All eight injection fixtures exercised live over MCP. |
 | M6 official evals | 40 run live, 34 passed under the unchanged checkout scorer. [Per-intent evidence](docs/EVAL_RESULTS.md) |
 | Engineering | Live deployment. Long-term uptime through January remains unverified. |
 | G1 streaming and trace | Live SSE progress, tool arguments, short results, errors and reply chunks |
-| G3 tracking in chat | Active orders poll every 15 seconds while the tab is visible. Polls pause after 90 seconds without interaction. Click or type to resume. |
-| G2 memory and bonus work | Pending |
+| G3 tracking in chat | Partial. No server push. Active orders poll every 15 seconds while the tab is visible. Polls pause after 90 seconds without interaction. Click or type to resume. |
+| G2 memory and bonus work | Not implemented |
 
 See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md).
 
 ## Verification and eval results
 
-All 35 Vitest tests passed locally. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
+All 43 Vitest tests passed in a fresh public clone. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#25-december--live-paraphrases) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
 
 | Real conversation | Observed trace and outcome |
 |---|---|
@@ -193,7 +197,7 @@ The [first external run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/r
 
 Run `npm run check:genie -- http://127.0.0.1:3000 --quick` against a configured local server for a real Gemini checkout. Omit --quick for all conversations, including a tracking wait. The [Genie workflow](.github/workflows/genie.yml) runs the same script against production without any API keys in GitHub. This uses model quota and creates simulated users and orders. It is separate from the 40 official agent evals.
 
-To repeat the history scan with Gitleaks 8.30.1 run `gitleaks git --log-opts="--all --full-history" --redact .` from a complete clone.
+Run `gitleaks dir --redact .` for the working tree. To repeat the history scan with Gitleaks 8.30.1 run `gitleaks git --log-opts="--all --full-history" --redact .` from a complete clone.
 
 ## AI usage log
 
