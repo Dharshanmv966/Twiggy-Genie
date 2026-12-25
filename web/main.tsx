@@ -97,14 +97,16 @@ function App() {
     !busy && order && !['DELIVERED', 'CANCELLED'].includes(order.status)
       ? order.order_id
       : undefined
-  const poll = useEffectEvent(async (signal: AbortSignal) => {
-    if (!order || !trackingId) return
+  const track = useEffectEvent(async (signal: AbortSignal, watch = false) => {
+    let renew = false
+    if (!order || !trackingId) return false
     try {
       await stream(
         '',
         state.current,
-        true,
+        watch ? 'watch' : true,
         (e) => {
+          if (e.renew) renew = true
           if (signal.aborted || !e.order) return
           showError(false)
           if (e.order.status !== order.status) {
@@ -130,9 +132,13 @@ function App() {
     } catch {
       if (!signal.aborted) showError(true)
     }
+    return renew
   })
   useEffect(() => {
-    if (trackingId) return trackWhileActive((signal) => poll(signal))
+    if (trackingId) return trackWhileActive(
+      async (signal) => { await track(signal) },
+      (signal) => track(signal, true),
+    )
   }, [trackingId])
   async function send(message: string) {
     if (!message.trim() || busy) return

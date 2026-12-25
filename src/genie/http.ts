@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import type { DB } from '../db.js'
 import { usual } from './usual.js'
 import { chatToken } from '../limits.js'
@@ -31,13 +32,14 @@ function read(value: string, key: string): State {
 const input = z.strictObject({
   message: z.string().trim().max(650).default(''),
   state: z.string().max(4096).default(''),
+  watch: z.boolean().optional(),
   poll: z.boolean().optional(),
 })
 export function genie(model: Provider, vercel: boolean, db: DB): RequestHandler {
   return async (req, res) => {
     const token = chatToken(req)
     if (!token || req.get('x-genie') !== '1') return res.sendStatus(401)
-    const { message, state, poll } = input.parse(req.body)
+    const { message, state, poll, watch } = input.parse(req.body)
     const previous = read(state, token)
     // Fixed deployment URL prevents forwarding credentials to an untrusted Host header.
     const origin = vercel
@@ -59,6 +61,21 @@ export function genie(model: Provider, vercel: boolean, db: DB): RequestHandler 
     try {
       send({ progress: 'Connecting to Twiggy' })
       session = await connect(new URL('/mcp', origin), token, send, signal)
+      if (watch) {
+        if (!previous.orderId) return
+        // Stay below the eight-call cap and leave room for a slow last read.
+        let last = ''
+        for (let n = 0; n < 7; n++) {
+          if (n) await delay(5500, undefined, { signal })
+          if (Date.now() - started >= 36000) break
+          const order = await session.call('track_order', { order_id: previous.orderId })
+          if (order.status !== last) send({ order })
+          last = order.status
+          if (last === 'CANCELLED' || last === 'DELIVERED') return
+        }
+        send({ renew: true })
+        return
+      }
       if (poll) {
         if (previous.orderId)
           send({ order: await session.call('track_order', { order_id: previous.orderId }) })
@@ -79,6 +96,7 @@ export function genie(model: Provider, vercel: boolean, db: DB): RequestHandler 
         preview: !!result.state.preview,
       })
     } catch (e) {
+      if (cancel.signal.aborted) return
       console.warn(
         'Genie failed',
         signal.aborted

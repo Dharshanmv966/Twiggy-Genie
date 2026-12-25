@@ -1,10 +1,16 @@
 // Only user activity renews tracking. A status update must not keep an idle tab alive.
-export function trackWhileActive(poll: (signal: AbortSignal) => Promise<void>) {
+export function trackWhileActive(
+  poll: (signal: AbortSignal) => Promise<void>,
+  watch?: (signal: AbortSignal) => Promise<boolean>,
+) {
+  let streaming = !!watch
+  let idle: ReturnType<typeof setTimeout> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let pending: AbortController | undefined
   let lastActivity = 0
 
   function pause() {
+    clearTimeout(idle)
     clearInterval(timer)
     timer = undefined
     pending?.abort()
@@ -17,7 +23,10 @@ export function trackWhileActive(poll: (signal: AbortSignal) => Promise<void>) {
     const controller = new AbortController()
     pending = controller
     try {
-      await poll(controller.signal)
+      if (streaming && watch) {
+        const renew = await watch(controller.signal)
+        if (!controller.signal.aborted) streaming = renew
+      } else await poll(controller.signal)
     } finally {
       if (pending === controller) pending = undefined
     }
@@ -26,7 +35,13 @@ export function trackWhileActive(poll: (signal: AbortSignal) => Promise<void>) {
   function resume() {
     if (document.hidden) return pause()
     lastActivity = Date.now()
-    timer ??= setInterval(tick, 15_000)
+    clearTimeout(idle)
+    idle = setTimeout(pause, 90_000)
+    if (timer === undefined) {
+      streaming = !!watch
+      timer = setInterval(tick, 15_000)
+      if (streaming) void tick()
+    }
   }
 
   const events = ['pointerdown', 'keydown', 'wheel', 'pageshow']

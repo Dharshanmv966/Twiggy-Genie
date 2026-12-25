@@ -9,6 +9,7 @@ export type EventData = {
   cart?: Cart
   order?: Order
   preview?: boolean
+  renew?: boolean
   done?: boolean
   state?: string
   failure?: string
@@ -39,11 +40,11 @@ export async function post(path: string, body: unknown, signal?: AbortSignal) {
 export async function stream(
   message: string,
   state: string,
-  poll: boolean,
+  poll: boolean | 'watch',
   onEvent: (event: EventData) => void,
   signal?: AbortSignal,
 ) {
-  const response = await post('/genie', { message, state, poll }, signal)
+  const response = await post('/genie', { message, state, poll: poll === true, watch: poll === 'watch' }, signal)
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   while (true) {
