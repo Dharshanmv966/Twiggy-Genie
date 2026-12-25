@@ -111,7 +111,7 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       )
     }
     if (/^no[.!]?$/i.test(text)) return finish('Nothing placed. Your cart is unchanged.')
-    if (/^(preview|review|checkout|show (?:my )?cart)[.!]?$/i.test(text)) return await preview()
+    if (/^(preview|review|checkout|(?:(?:show|view) (?:my )?)?cart)[.!]?$/i.test(text)) return await preview()
     if (/^(track|cancel)(?: my| the)?(?: order| it)?[.!]?$/i.test(text)) {
       if (!state.orderId) return finish('There is no recent order in this chat.')
       const order = await call(/^track/i.test(text) ? 'track_order' : 'cancel_order', {

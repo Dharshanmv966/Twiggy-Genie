@@ -26,6 +26,7 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | DB1 | Re-run migration and seed without losing checkout state | Project check | — | PGlite tests and two seed runs on local PostgreSQL 19 | Verified by test |
 | OPS1 | GET /health | Project check | — | HTTP 200 with valid counts and 503 after a deleted dish | Working on live link |
 | OPS2 | POST /api/eval/token issuance only | Project check | — | Two distinct live tokens used over MCP. Restart persistence checked locally | Working on live link |
+| OPS3 | Shared quota counters and Gemini recovery | Project check | — | Two Express instances, concurrent requests, mocked outages and grader burst | Verified by test |
 | M2.2 | Search by cuisine, veg, price and rating | Mandatory | 15 | Check each filter and their intersection at boundaries | Working on live link |
 | M2.3 | Filter by delivery ETA (prep time + distance-based travel) | Mandatory | 15 | Compare known distances and exact time limit | Working on live link |
 | M2.4 | Serve menus | Mandatory | 15 | Match restaurant and dishes to seed | Working on live link |

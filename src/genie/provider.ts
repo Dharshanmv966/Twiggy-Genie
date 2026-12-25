@@ -118,7 +118,7 @@ export async function requestPlan(
     console.warn('Gemini returned no single valid food plan')
     if (!attempt) await new Promise((resolve) => setTimeout(resolve, 500))
   }
-  throw new ModelError('Gemini could not interpret that request. Please try again.')
+  throw new ModelError('Gemini couldn’t handle that request. Please try again in a minute. Your cart is unchanged. You can still view your cart, edit quantities or track an order.')
 }
 export const provider: Provider = (message, meter) => {
   if (process.env.GENIE_PROVIDER !== 'gemini')

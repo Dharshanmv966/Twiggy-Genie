@@ -30,7 +30,10 @@ async function session(overrides = {}) {
     }),
   })
   expect(await r.json()).not.toHaveProperty('token')
-  const cookie = r.headers.get('set-cookie')!.split(';')[0]
+  const cookie = r.headers
+    .getSetCookie()
+    .find((c) => c.startsWith('twiggy='))!
+    .split(';')[0]
   let state = ''
   return async (message: string) => {
     const res = await fetch(base + '/genie', {
@@ -183,3 +186,26 @@ test('replaying the same approved turn returns the same order', async () => {
   expect(a.order.status).toBe('PLACED')
   expect(b.order.order_id).toBe(a.order.order_id)
 })
+
+test.each([429, 503, 'timeout'])(
+  'Gemini %s leaves deterministic checkout available',
+  async (status) => {
+    const chat = await session()
+    const send = async () => {
+      if (typeof status === 'string') throw new DOMException('timeout', 'TimeoutError')
+      return new Response('{}', { status, headers: { 'retry-after': '5' } })
+    }
+    plan.mockImplementation(() => requestPlan('meal', send, 'test', 'test'))
+    const before = plan.mock.calls.length
+    expect((await chat('find me lunch')).failure).toMatch(/try again.*cart/i)
+    await chat('D0604')
+    expect((await chat('view cart')).preview).toBe(true)
+    expect((await chat('make it 3')).cart.items[0].quantity).toBe(3)
+    expect((await chat('remove it')).cart.items).toEqual([])
+    await chat('D0604')
+    expect((await chat('yes')).order.status).toBe('PLACED')
+    expect((await chat('track')).order.status).toBe('PLACED')
+    expect((await chat('cancel')).order.status).toBe('CANCELLED')
+    expect(plan.mock.calls.length - before).toBe(1)
+  },
+)

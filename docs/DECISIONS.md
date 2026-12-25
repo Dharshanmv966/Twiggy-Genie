@@ -95,3 +95,7 @@ The owner chose **no keep-warm job** to protect the free quota through 31 Januar
 Removed the Docker image's 30-second database health probe as well. Vercel does not run that image. The public /health endpoint still checks both catalogue counts when explicitly requested. No background worker moves an order forward.
 
 A visible chat with an unfinished order polls every 15 seconds. A 90-second inactivity window allows a viewer to see the first one-minute status change. Hidden tabs and page exit cancel pending tracking. Returning to the tab, a key press, a pointer press or wheel input resumes checks. Status replies never extend the window. A one-time session restore can still read the database. The trade-offs are stale status while idle and no automatic outage alerts.
+
+## 2026-12-25 · Shared quotas
+
+Migration 002 adds hashed request counters in Postgres. One statement counts both keys and deletes expired rows on traffic. No idle work. Each window starts on the first request and lasts one minute. Browser demo creation allows 60/IP and 10/browser, account creation 12/IP and 10/browser, chat including active polls 100/IP and 30/token. The independent browser cookie survives logout but clearing cookies resets it. The IP limit still applies. Plain evaluator tokens allow 120/IP and no session requirement. The existing 600/IP instance safety ceiling covers all traffic. Gemini errors preserve the cart. Only standalone yes approves.
