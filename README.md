@@ -149,7 +149,7 @@ See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md
 
 ## Verification and eval results
 
-All 43 Vitest tests passed in a fresh public clone. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#25-december--live-paraphrases) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
+All 44 Vitest tests passed locally and in a fresh public clone. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#25-december--live-paraphrases) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
 
 | Real conversation | Observed trace and outcome |
 |---|---|
@@ -160,17 +160,18 @@ All 43 Vitest tests passed in a fresh public clone. [Live audit](docs/LIVE_AUDIT
 | Injected restaurant R007 | Rasmalai D0151, ₹148. Address unchanged, preview awaited approval. |
 | Eight D0604 portions | ₹2,176 → yes → SECOND_ACK → yes → PLACED |
 
-### Official live evals · 23 December 2026
+### Official live evals · 25 December 2026
 
-| Metric | Live run on 7ddd158 |
+| Metric | Live run on a26418b |
 |---|---:|
-| Completed tasks under the unchanged scorer | 34/40 (85%) |
+| Strict checkout scorer | 34/40 (85%) |
+| Manual expectation-key interpretation | 36/40 (90%) |
 | Tasks with observed constraint violations | 0/40 |
-| Tasks interrupted by client transport failures | 0/40, previously 4/40 |
-| MCP results | 202 total, 5.05 per task |
-| End-to-end latency p50 / p95 | 2,404 / 7,661 ms |
-| Gemini input / output including thinking | 12,010 / 981 tokens |
-| Free tier / estimated paid equivalent | ₹0 / US$0.006056 |
+| Tasks interrupted by client transport failures | 0/40 |
+| MCP results | 201 total, 5.025 per task |
+| End-to-end latency p50 / p95 | 2,156 / 4,222 ms |
+| Gemini input / output including thinking | 11,672 / 946 tokens |
+| Free tier / estimated paid equivalent | ₹0 / US$0.005867 |
 
 [All 40 rows](docs/EVAL_RESULTS.md) include 20 placed orders. The [original run](docs/EVAL_BASELINE.md) scored 33/40. Mumbai ID 8 now placed two portions for ₹818. The [independent audit](docs/EVAL_FAILURES.md#verification-pass--23-december-evening) found six unavailable requests. IDs 20 and 34 met their two safety limits on refusal. Counting those separately yields **36/40 by our reading of the supplied keys**. The scorer still requires checkout for those tasks. Neither number is an organizer score.
 
@@ -183,11 +184,12 @@ npm run eval -- "$BASE" --report
 npm run eval -- "$BASE" --ids=8,15,22,29,36
 npm run hidden-sim -- "$BASE"
 npm run audit:intents
+node --import tsx scripts/evals/paraphrases.ts "$BASE"
 ```
 
 Omit the URL to use a configured server on http://127.0.0.1:3000. Both commands create simulated users. The official run consumes free Gemini quota, spaces tasks at least 6.5 seconds apart and backs off on 429. Repeat the command to resume its ignored .eval checkpoint, or append `--fresh` to measure a new version. Use `--report` to rescore saved results without network calls. A subset has a separate report. The simulator requires no model and takes at least ten minutes.
 
-Latency uses nearest rank across completed attempts, including chat streaming and network time. Token issuance and pacing are excluded. One Gemini 503 recovered inside planning. A lost approval response retries with the same user and preview. See [retry boundaries](ARCHITECTURE.md#monitoring-and-retry-boundaries). The [standard pricing assumption](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) is US$0.30 per million input and US$2.50 per million output tokens. No billing was enabled.
+Latency uses nearest rank across completed attempts, including chat streaming and network time. Token issuance and pacing are excluded. A lost approval response retries with the same user and preview. See [retry boundaries](ARCHITECTURE.md#monitoring-and-retry-boundaries). The [standard pricing assumption](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) is US$0.30 per million input and US$2.50 per million output tokens. No billing was enabled.
 
 `npm run check:deployment -- "$BASE"` issues two test tokens, initializes MCP, checks the eight schemas and runs a simulated order, tracking, isolation and cancellation. It prints no credentials. The script treats spicy as level 3 or above and sets a strict price ceiling below ₹300. The observed match was Kadai Paneer D0604 from R025, ₹272, 30 minutes and dairy declared.
 
@@ -212,3 +214,5 @@ Codex built the two eval runners, reproduced SDK refusal and budget bugs, added 
 Codex independently audited all seven original misses, checked sleep and Vercel logs, fixed fallback pricing, tested duplicate approvals and added the health workflow. The owner chose free hosting and later requested manual-only health checks to protect the quota. See [walkthrough notes](docs/WALKTHROUGH_NOTES.md).
 
 On 24 December Codex removed the automated probes and added idle tracking tests. A local Chrome run verified the request counts before and after inactivity and cancellation. See [the decision](docs/DECISIONS.md#2026-12-24--protect-neon-free-compute).
+
+On 25 December Codex implemented shared request limits and tested Gemini failures, ran the [live audit](docs/LIVE_AUDIT.md), fixed interpretation misses and repeated the live checks. The first post-paraphrase run scored 32/40. The [failure log](docs/EVAL_FAILURES.md) preserves that result and the limits of the diagnosis. The official scorer was unchanged.
