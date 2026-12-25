@@ -209,3 +209,32 @@ test.each([429, 503, 'timeout'])(
     expect(plan.mock.calls.length - before).toBe(1)
   },
 )
+
+test('relative edits require one target and preserve the other lines', async () => {
+  const chat = await session()
+  await chat('D0604')
+  expect((await chat('two of them')).cart.items[0].quantity).toBe(2)
+  expect((await chat('one more please')).cart.items[0].quantity).toBe(3)
+  await chat('D0606')
+  expect((await chat('two of them')).tools).not.toContain('add_to_cart')
+  expect((await chat('remove the paneer')).cart.items.map((x: { id: string }) => x.id)).toEqual([
+    'D0606',
+  ])
+  expect((await chat('remove the paneer')).tools).not.toContain('add_to_cart')
+})
+test('cheaper swap, status and cancellation work without a plan', async () => {
+  const chat = await session()
+  await chat('D0603')
+  expect((await chat('cheaper one')).cart.total_paise).toBeLessThan(40900)
+  await chat('yes')
+  expect((await chat("what's my order status")).order.status).toBe('PLACED')
+  expect((await chat('actually cancel that')).order.status).toBe('CANCELLED')
+})
+test('both nut categories are excluded even when the plan omits them', async () => {
+  const chat = await session({ allergens: [] })
+  plan.mockResolvedValueOnce({ action: 'search' })
+  const r = await chat('give me something with no nuts')
+  expect(r.preview).toBe(true)
+  expect(r.text).toContain('no tree_nut')
+  expect(r.text).toContain('no peanut')
+})

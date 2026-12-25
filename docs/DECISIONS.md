@@ -99,3 +99,7 @@ A visible chat with an unfinished order polls every 15 seconds. A 90-second inac
 ## 2026-12-25 · Shared quotas
 
 Migration 002 adds hashed request counters in Postgres. One statement counts both keys and deletes expired rows on traffic. No idle work. Each window starts on the first request and lasts one minute. Browser demo creation allows 60/IP and 10/browser, account creation 12/IP and 10/browser, chat including active polls 100/IP and 30/token. The independent browser cookie survives logout but clearing cookies resets it. The IP limit still applies. Plain evaluator tokens allow 120/IP and no session requirement. The existing 600/IP instance safety ceiling covers all traffic. Gemini errors preserve the cart. Only standalone yes approves.
+
+## 2026-12-25 · Contextual edits
+
+“Two of them” sets a unique line to two. “One more” adds one to the current count. A partial removal like “remove the paneer” requires exactly one matching word in one line. If a new cart and a placed order coexist, ask which one before treating “cancel that” as cancellation. A cheaper replacement must cost less per unit in the same restaurant. Interpret “lighter” as the existing Healthy category, with no calorie claim. “No nuts” excludes both peanut and tree_nut. Direct requests for any matching meal can proceed to a preview. Browsing and duplicate dish names still need a choice. Only yes can approve.

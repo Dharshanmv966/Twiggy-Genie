@@ -5,9 +5,19 @@ import type { Emit } from './client.js'
 // No tool output, address, profile or history goes to Gemini.
 export async function interpret(text: string, model: Provider, emit: Emit): Promise<Plan> {
   const lower = text.toLowerCase().trim()
-  if (/^(?:remove (?:it|that)|delete that)[.!]?$/.test(lower)) return { action: 'remove' }
+  if (/^(?:something |a )?(?:lighter|light)(?: meal)?[.!]?$/.test(lower))
+    return { action: 'add', cuisine: 'Healthy' }
+  if (/^(?:a |the )?cheaper (?:one|option)[.!]?$/.test(lower)) return { action: 'swap' }
+  if (/^jain(?: please)?[.!]?$/.test(lower)) return { action: 'add', diet: 'jain' }
+  if (/^no nuts?(?: please)?[.!]?$/.test(lower))
+    return { action: 'add', allergens: ['peanut', 'tree_nut'] }
+  if (/^(?:one|1) more(?: please)?[.!]?$/.test(lower)) return { action: 'set' }
+  if (/^(?:remove|delete) (?:the )?[a-z]+(?: please)?[.!]?$/.test(lower))
+    return { action: 'remove' }
   if (/^(?:swap|replace).*(less spicy|milder)[.!]?$/.test(lower)) return { action: 'swap' }
-  const count = lower.match(/^make (?:that|it) (one|two|three|\d{1,2})[.!]?$/)
+  const count =
+    lower.match(/^(one|two|three|[1-9]\d?) of (?:them|those)(?: please)?[.!]?$/) ??
+    lower.match(/^make (?:that|it) (one|two|three|\d{1,2})[.!]?$/)
   if (count)
     return {
       action: 'set',
@@ -21,7 +31,8 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
       dish_id: explicit[2].toUpperCase(),
     }
   emit({ progress: 'Reading your request' })
-  const p = intent.parse(await model(text, emit))
+  const normalized = text.replace(/\bordr\b/gi, 'order').replace(/\bsmth\b/gi, 'something')
+  const p = intent.parse(await model(normalized, emit))
   emit({ model: process.env.GENIE_MODEL })
   // Tighten parsed limits with explicit user language. Never accept an invented ID.
   const id = text.match(/\bD\d{4}\b/i)?.[0]?.toUpperCase()
@@ -85,6 +96,10 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
   if (/\bjain\b/.test(lower)) p.diet = 'jain'
   if (/\bspicy\b/.test(lower) && !/less spicy|not spicy/.test(lower)) p.spicy = true
   const avoid = new Set(p.allergens)
+  if (/\b(?:no|without|avoid|allergic to) (?:any )?nuts?\b|\bnut[- ]free\b/.test(lower)) {
+    avoid.add('peanut')
+    avoid.add('tree_nut')
+  }
   for (const tag of allergen.options) {
     const label = tag.replace('_', '[ -]?')
     if (
@@ -95,5 +110,15 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
       avoid.add(tag)
   }
   if (avoid.size) p.allergens = [...avoid]
+  // A direct order for any qualifying meal differs from browsing a list.
+  const order =
+    /^(?:(?:can|could|would) you )?(?:order|get me|give me|i want) (?:something|a meal)\b/i
+  if (
+    p.action === 'search' &&
+    order.test(normalized) &&
+    !p.dish &&
+    (p.spicy || p.diet || p.allergens?.length || p.cuisine || p.budget !== undefined)
+  )
+    p.action = 'add'
   return p
 }

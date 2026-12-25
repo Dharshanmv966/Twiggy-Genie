@@ -24,6 +24,11 @@ function choices(items: Dish[]) {
     .join(' · ')
 }
 function selected(cart: Cart, text: string) {
+  const target = text.match(/^(?:remove|delete) (?:the )?([a-z]+)(?: please)?[.!]?$/i)?.[1]
+  if (target && !/^(?:it|that)$/i.test(target)) {
+    const matches = cart.items.filter((i) => norm(i.name).split(/\W+/).includes(norm(target)))
+    return matches.length === 1 ? matches[0] : undefined
+  }
   if (cart.items.length === 1) return cart.items[0]
   const found = cart.items.filter(
     (i) => norm(text).includes(norm(i.name)) || norm(text).includes(norm(i.id)),
@@ -111,10 +116,18 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       )
     }
     if (/^no[.!]?$/i.test(text)) return finish('Nothing placed. Your cart is unchanged.')
-    if (/^(preview|review|checkout|(?:(?:show|view) (?:my )?)?cart)[.!]?$/i.test(text)) return await preview()
-    if (/^(track|cancel)(?: my| the)?(?: order| it)?[.!]?$/i.test(text)) {
+    if (/^(preview|review|checkout|(?:(?:show|view) (?:my )?)?cart)[.!]?$/i.test(text))
+      return await preview()
+    const track =
+      /^(?:track(?: my| the)?(?: order| it)?|(?:what(?:'s| is) )?(?:my )?order status)[.!?]?$/i.test(
+        text,
+      )
+    const cancel = /^(?:actually[ ,]+)?cancel(?: my| the)?(?: order| it| that)?[.!]?$/i.test(text)
+    if (track || cancel) {
+      if (cancel && cart.items.length && state.orderId && !/order/i.test(text))
+        return ask('Do you mean the placed order or the items in your cart?')
       if (!state.orderId) return finish('There is no recent order in this chat.')
-      const order = await call(/^track/i.test(text) ? 'track_order' : 'cancel_order', {
+      const order = await call(track ? 'track_order' : 'cancel_order', {
         order_id: state.orderId,
       })
       return finish('Order status · ' + order.status.replaceAll('_', ' '), order)
@@ -130,6 +143,7 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       !p.restaurant &&
       !p.cuisine &&
       !p.diet &&
+      !p.allergens?.length &&
       !p.spicy &&
       p.budget === undefined &&
       !p.eta
@@ -150,7 +164,11 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       p.dish_id && previous.selection?.ids.includes(p.dish_id)
         ? previous.selection.quantity
         : undefined
-    const quantity = p.quantity ?? selectedQuantity ?? line?.quantity ?? 1
+    const increment = /^(?:one|1) more(?: please)?[.!]?$/i.test(text)
+    const quantity =
+      increment && line
+        ? line.quantity + 1
+        : (p.quantity ?? selectedQuantity ?? line?.quantity ?? 1)
     if (line && (p.action === 'remove' || p.action === 'set')) {
       cart = await call('add_to_cart', {
         mode: 'set',
@@ -209,6 +227,7 @@ export async function turn(text: string, previous: State, call: Call, model: Pro
       items = items.filter(
         (i) => menu.dishes.some((d) => d.id === i.id) && !cart.items.some((d) => d.id === i.id),
       )
+      if (/cheaper/i.test(text)) items = items.filter((i) => i.price_paise < line.price_paise)
       if (/less spicy|milder/i.test(text))
         items = items.filter((i) => i.spice_level < line.spice_level)
     }
