@@ -132,6 +132,7 @@ test('transient model failure retries before any tool mutation', async () => {
     )
   expect((await requestPlan('one D0604', send, 'test', 'test')).dish_id).toBe('D0604')
   expect(send).toHaveBeenCalledTimes(2)
+  expect(JSON.parse(send.mock.calls[0][1].body).generationConfig.temperature).toBe(0)
 })
 test('a tighter budget on a quantity edit survives the next turn', async () => {
   const chat = await session()

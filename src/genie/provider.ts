@@ -55,6 +55,7 @@ export async function requestPlan(
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
+          generationConfig: { temperature: 0 },
           contents: [{ role: 'user', parts: [{ text: message }] }],
           tools: [
             {
