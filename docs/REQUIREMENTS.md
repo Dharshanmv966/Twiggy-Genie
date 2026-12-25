@@ -6,6 +6,8 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 
 [Live Genie conversation traces](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) cover M4 and selected M5 scenarios. The browser also showed live cart changes, streamed progress and automatic tracking.
 
+[25 December live audit](LIVE_AUDIT.md) records exact checks and limits.
+
 ## Exact external contract
 
 - `POST /api/eval/token` takes the following profile notation from the brief. Choose one diet string per JSON request. Return `{"token": "..."}` for a fresh user each time.
@@ -31,8 +33,8 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | M2.3 | Filter by delivery ETA (prep time + distance-based travel) | Mandatory | 15 | Compare known distances and exact time limit | Working on live link |
 | M2.4 | Serve menus | Mandatory | 15 | Match restaurant and dishes to seed | Working on live link |
 | M2.5 | Maintain carts | Mandatory | 15 | Verify edits, quantities and server totals | Working on live link |
-| M2.6 | Simulate PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED | Mandatory | 15 | Advance clock and restart at each transition | Verified by test |
-| M2.7 | Reject orders from closed restaurants | Mandatory | 15 | Close between preview and placement | Verified by test |
+| M2.6 | Simulate PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED | Mandatory | 15 | All five states sampled live, clock and restart tests local | Working on live link |
+| M2.7 | Reject orders from closed restaurants | Mandatory | 15 | Nine closed restaurants rejected live, closure during checkout tested locally | Working on live link |
 | M3.1 | `POST /api/eval/token` creates a fresh profiled user | Mandatory | 20 | Repeat identical request and verify independent carts and profile filters | Working on live link |
 | M3.2 | Remote Streamable HTTP at `/mcp` with per-user bearer auth | Mandatory | 20 | Initialize in MCP Inspector and reject invalid or missing token | Working on live link |
 | M3.3 | Typed inputs and outputs for all eight tools | Mandatory | 20 | List schemas, call each from a real client and reject invalid input | Working on live link |
@@ -64,12 +66,12 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | E5 | Maintain clean code and tests | Mandatory | 10 | Review changes and run Vitest | Working locally |
 | G1 | Stream replies with readable tool trace | Optional | — | Observe incremental text and expandable calls | Working on live link |
 | G2 | Remember preferences from past orders | Optional | — | Check repeat suggestion and isolation | Not started |
-| G3 | Update chat automatically through polling and SSE responses | Optional | — | 15-second active tracking. Local Chrome verified idle pause, resume and cancellation. [Tests](../tests/tracking.test.ts) cover hidden tabs and page exit. | Working on live link |
+| G3 | Push tracking to chat (SSE or WebSocket) | Optional | — | Strict push missing. 15-second polling works. Local Chrome verified idle pause, resume and cancellation. [Tests](../tests/tracking.test.ts) cover hidden tabs and page exit. | Not started |
 | B1 | Voice input and output | Optional | +30 | Speak and hear reply | Not started |
 | B2 | Hinglish | Optional | +30 | Complete mixed-language order | Not started |
 | B3 | Group orders via shared link | Optional | +30 | Two browsers add items | Not started |
 | B4 | Time or weather suggestions | Optional | +30 | Vary context and verify safe recommendations | Not started |
-| S1 | Use a fresh public repo after unlock with commits across five days | Mandatory | — | Public, created 21 Dec 10:28 IST. Commits on 21–24 Dec. A fifth day is still pending | Not started |
+| S1 | Use a fresh public repo after unlock with commits across five days | Mandatory | — | Public, created 21 Dec 10:28 IST. Commits on 21–25 Dec | Verified by test |
 | S2 | Keep secrets out of entire history | Mandatory | — | Gitleaks 8.30.1 on all refs, repeat before submission | Verified by test |
 | S3 | Build solo within window and explain every line | Mandatory | — | Review diffs and record AI checks | Not started |
 | S4 | Submit repo, live link and three lines within 600 characters | Mandatory | — | Validate links and count characters before owner attestation | Not started |

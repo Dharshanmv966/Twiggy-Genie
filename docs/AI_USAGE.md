@@ -96,3 +96,7 @@ Codex added fake-timer tests for inactivity, resuming, cancellation of an in-fli
 ## 2026-12-25 · Codex · Quotas and provider failures
 
 Codex wrote the migration, limits and tests in a temporary clean checkout of main. Four new checks initially failed. The browser now receives two cookies, so the test client had to select twiggy by name. Local Express with PGlite verified two app instances, concurrent counters, 30 distinct rapid grader tokens, cleanup and model-free edits, approval, tracking and cancellation under mocked 429, 503 and timeout. Build and 40 tests passed. Codex checked schema v1 and applied the additive migration with the seed command, which verified 120 restaurants and 3,000 dishes. No dashboard changes or owner code assumed.
+
+## 2026-12-25 · Codex · Live audit
+
+Codex ran the public SDK, Inspector, Chrome in an isolated profile, 15 simulator scenarios and 40 official tasks. See LIVE_AUDIT.md. A first ₹2,000 test used the wrong city for R005 and correctly got UNAVAILABLE. The test now looks up the city. The first lifecycle sample skipped PREPARING after a time gap. Repeating with a temporary local sleep inhibitor observed all five states. No change to deployed timers. The audit found no preference memory or true server push. No human rehearsal, second network or private grader was used.
