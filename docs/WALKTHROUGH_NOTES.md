@@ -55,7 +55,15 @@ A keep-warm ping would wake Neon and consume free compute even without orders. T
 
 ## 9. How to explain the numbers
 
-The final [40 rows](EVAL_RESULTS.md) give 34 strict successes, zero observed violations, 207 tool results and 21 orders. The earlier manual reading credited two safe refusals for 36. Do not present that interpretation as the primary result. The 15 MCP cases and 30 paraphrases were separate. For an AI judgement example, the first paraphrase run passed 17. “Remove the paneer” left paneer and rice together. A unique name word now selects one line, and the structured rerun kept only D0606. Codex generated the tests and fixes. Explain how the independent catalogue, rejected tool calls and browser observations checked the output.
+The final [40 rows](EVAL_RESULTS.md) give 34 strict successes, zero observed violations, 201 tool results and 20 orders. The earlier manual reading credited two safe refusals for 36. Do not present that interpretation as the primary result. The 15 MCP cases and 30 paraphrases were separate. For an AI judgement example, the first paraphrase run passed 17. “Remove the paneer” left paneer and rice together. A unique name word now selects one line, and the structured rerun kept only D0606. Codex generated the tests and fixes. Explain how the independent catalogue, rejected tool calls and browser observations checked the output.
+
+## Bonus demo and phone checklist
+
+1. In Android Chrome, open the live link with an empty composer. Deny microphone access first. Verify typing still works. Allow access in site settings, then dictate “show me something spicy under three hundred rupees”. Check that the editable draft appears with no chat message until you tap Send.
+2. Request D0604 with the demo profile and tap Read aloud on the preview. Listen for ₹272 and the restrictions. Try Stop reading. Speak “yes” into the app mic. The draft should show “yes”, Send should be disabled and the preview should remain. Clear it and type yes or tap Yes, confirm. Check that only one order appears. Repeat with eight D0604 and check for two separate approvals.
+3. In [voice.tsx](../web/voice.tsx), recognition only fills a draft. The app remembers its source until cleared. Playback needs a tap. A browser can use online speech processing. No speech API key or audio upload to Twiggy is involved.
+4. Explain the evidence limits. Chrome on an Android emulator transcribed synthetic audio and reported playback start and end. Physical microphone quality and audible pronunciation still need a handset check.
+5. Explain the rollback. All five Hinglish safety cases passed live. A separate paraphrase timed out, so the required 30/30 was missed. A focused retry of “one more please” did produce two portions. That does not establish why the first attempt timed out. Hinglish is excluded from the submission.
 
 ## 10. What to improve
 
@@ -67,4 +75,4 @@ Persist redacted timing evidence longer, test more ambiguous phrasing, give the 
 - Never claim every client UI was tested. Inspector and SDK evidence differ from configuration instructions for Cursor and Claude Desktop.
 - Git shows commits on all five days. Chrome used an isolated profile on the same machine. Do not claim a separate device or network, owner rehearsal or submission without doing those steps.
 - Never claim all dietary information is known, real food safety, real delivery, or that an external assistant cannot misrepresent user consent.
-- Never claim a continuous status push connection, production-scale concurrency tests, paid hosting, bonus features or zero AI assistance. Explain the [AI usage record](AI_USAGE.md) accurately.
+- Never claim a continuous status push connection, production-scale concurrency tests, paid hosting, unrestricted language support or zero AI assistance. Explain the [AI usage record](AI_USAGE.md) accurately.

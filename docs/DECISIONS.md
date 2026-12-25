@@ -109,3 +109,9 @@ Migration 002 adds hashed request counters in Postgres. One statement counts bot
 “My usual” is an opt-in suggestion for one dish. Frequency over the last 20 non-cancelled orders favours repeat purchases. Recency breaks ties and supplies the quantity. An active, uncancelled order counts immediately. An unavailable favourite gives a refusal instead of a silent substitution. Keep the lookup private to Genie and use the existing tools for current checks and checkout.
 
 The simulator derives status on read. A short SSE watch can therefore push transitions without a queue, database listener or scheduled task. Seven reads fit the existing eight-call cap. The 36-second cutoff leaves room for a slow tool call. The browser renews only while active and switches to polls if a response ends without a renewal marker.
+
+## 2026-12-25 · Voice and Hinglish
+
+Dictation creates a draft. Its source stays marked across edits until cleared so a spoken yes cannot approve checkout through Send or Enter. Read aloud needs a tap because replies can contain private details. Only the browser handles speech. OS keyboard dictation is indistinguishable from typing, and still requires submitting the text.
+
+The reverted Hinglish experiment handled supported phrases before the model, validated the same plan and asked for clarification on unmatched terms in that path. It could not approve a purchase. Budget and ETA used separate units. Live tests deliberately started with a nonveg profile and no exclusions to catch restrictions that the interpretation might lose.

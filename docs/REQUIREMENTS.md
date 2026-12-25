@@ -67,8 +67,8 @@ Project and walkthrough each contribute 50%. The **area** weights repeat for loo
 | G1 | Stream replies with readable tool trace | Optional | — | Observe incremental text and expandable calls | Working on live link |
 | G2 | Remember preferences from past orders | Optional | — | Live user-specific offer and separate preview, local allergy, closure and price changes | Working on live link |
 | G3 | Push tracking to chat (SSE or WebSocket) | Optional | — | Live SSE transition and cancellation, Chrome idle pause, resume and forced polling fallback. [Tests](../tests/tracking.test.ts) cover hidden tabs and page exit. | Working on live link |
-| B1 | Voice input and output | Optional | +30 | Speak and hear reply | Not started |
-| B2 | Hinglish | Optional | +30 | Complete mixed-language order | Not started |
+| B1 | Voice input and output | Optional | +30 | Android Chrome emulator on production, native transcription of synthetic speech, synthesis events, blocked voice yes and tapped checkout. Handset pending | Working on live link |
+| B2 | Hinglish | Optional | +30 | Reverted after 29/30 paraphrases despite five live cases passing. No dedicated interpreter in release | Not started |
 | B3 | Group orders via shared link | Optional | +30 | Two browsers add items | Not started |
 | B4 | Time or weather suggestions | Optional | +30 | Vary context and verify safe recommendations | Not started |
 | S1 | Use a fresh public repo after unlock with commits across five days | Mandatory | — | Public, created 21 Dec 10:28 IST. Commits on 21–25 Dec | Verified by test |

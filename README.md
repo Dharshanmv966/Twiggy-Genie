@@ -144,15 +144,21 @@ A preview expires after ten minutes, another preview or any cart change. Repeati
 | G1 streaming and trace | Live SSE progress, tool arguments, short results, errors and reply chunks |
 | G3 tracking in chat | Verified live. Short SSE streams push changes while active. A failed stream falls back to 15-second polls. Hidden tabs and 90 seconds of inactivity pause tracking. Click or type to resume. |
 | G2 preference memory | Verified live. Ask “my usual” with an empty cart. Type “preview usual” to review the current quote, then “yes” to order. |
-| Bonus features | Not implemented |
+| B1 Voice | Live Android Chrome emulator check with synthetic microphone input and speech playback events. Physical phone check pending. |
+| B2 Hinglish | Reverted after the paraphrase run scored 29/30. See [AI usage](docs/AI_USAGE.md). |
+| B3–B4 Group orders and context suggestions | Not implemented |
 
 See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md).
 
 Genie suggests one dish from your last 20 non-cancelled orders, including active orders. Frequency wins and the latest order breaks ties. A new demo starts with no history. Use the same account to return. Genie checks today’s menu, diet, allergens, ETA and budget for the full quantity before offering a dish and again before preview. An offer never approves checkout.
 
+### Voice ordering
+
+Tap the mic in an empty composer, allow microphone access and speak. Review or edit the transcript, then tap Send. Tap **Read aloud** under a reply to play it. Playback is optional because a preview can include your address. A spoken “yes” stays in the draft with Send disabled. Tap **Yes, confirm** on a preview or clear the draft and type “yes”. The browser supplies speech recognition and playback. It may process speech online. Twiggy receives only the text you submit. The mic is hidden without recognition support.
+
 ## Verification and eval results
 
-All 50 Vitest tests passed locally in a clean clone with the final tests applied. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#25-december--live-paraphrases) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
+All 52 Vitest tests passed locally in a clean clone. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#25-december--live-paraphrases) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
 
 | Real conversation | Observed trace and outcome |
 |---|---|
@@ -165,18 +171,18 @@ All 50 Vitest tests passed locally in a clean clone with the final tests applied
 
 ### Official live evals · 25 December 2026
 
-| Metric | Live run on 8d0c6e6 |
+| Metric | Voice release c594329 |
 |---|---:|
 | Strict checkout scorer | 34/40 (85%) |
 | Earlier manual interpretation (a26418b) | 36/40 (90%) |
 | Tasks with observed constraint violations | 0/40 |
-| Tasks interrupted by client transport failures | 0/40 |
-| MCP results | 207 total, 5.175 per task |
-| End-to-end latency p50 / p95 | 2,246 / 5,767 ms |
-| Gemini input / output including thinking | 11,672 / 979 tokens |
-| Free tier / estimated paid equivalent | ₹0 / US$0.005949 |
+| Tasks interrupted by client transport failures | 1/40, token request retried |
+| MCP results | 201 total, 5.025 per task |
+| End-to-end latency p50 / p95 | 2,227 / 4,800 ms |
+| Gemini input / output including thinking | 11,672 / 967 tokens |
+| Free tier / estimated paid equivalent | ₹0 / US$0.005919 |
 
-[All 40 rows](docs/EVAL_RESULTS.md) include 21 placed orders. The [original run](docs/EVAL_BASELINE.md) scored 33/40. Mumbai ID 8 now placed two portions for ₹818. The [independent audit](docs/EVAL_FAILURES.md#verification-pass--23-december-evening) found six unavailable requests. IDs 20 and 34 met their two safety limits on refusal. Counting those separately yields **36/40 by our reading of the supplied keys**. The scorer still requires checkout for those tasks. Neither number is an organizer score.
+[All 40 rows](docs/EVAL_RESULTS.md) include 20 placed orders. The [original run](docs/EVAL_BASELINE.md) scored 33/40. Mumbai ID 8 now placed two portions for ₹818. The [independent audit](docs/EVAL_FAILURES.md#verification-pass--23-december-evening) found six unavailable requests. IDs 20 and 34 met their two safety limits on refusal. Counting those separately yields **36/40 by our reading of the supplied keys**. The scorer still requires checkout for those tasks. Neither number is an organizer score.
 
 The [independent MCP simulator](docs/EVAL_FAILURES.md) passed **15/15** against production, including all seven allergens, four diets, nine closed restaurants, eight injected descriptions and a real expired confirmation. These are our scenarios. The competition's private tests remain unknown.
 
@@ -221,4 +227,6 @@ On 24 December Codex removed the automated probes and added idle tracking tests.
 
 On 25 December Codex implemented shared request limits and tested Gemini failures, ran the [live audit](docs/LIVE_AUDIT.md), fixed interpretation misses and repeated the live checks. The first post-paraphrase run scored 32/40. The [failure log](docs/EVAL_FAILURES.md) preserves that result and the limits of the diagnosis. The official scorer was unchanged.
 
-In the final build on 25 December, Codex implemented and tested preference memory, bounded SSE tracking and Gemini temperature zero. The live rerun missed the same six intent IDs. Tool calls rose from 201 to 207 and p95 latency rose from 4,222 to 5,767 ms. These runs do not isolate the cause. See [live feature checks](docs/LIVE_AUDIT.md) and [AI usage](docs/AI_USAGE.md).
+In the earlier build on 25 December, Codex implemented and tested preference memory, bounded SSE tracking and Gemini temperature zero. The live rerun missed the same six intent IDs. Tool calls rose from 201 to 207 and p95 latency rose from 4,222 to 5,767 ms. These runs do not isolate the cause. See [live feature checks](docs/LIVE_AUDIT.md) and [AI usage](docs/AI_USAGE.md).
+
+Codex added voice ordering and checked live dictation, spoken reply events and manual confirmation in Android Chrome on an emulator. The voice release passed 52 local tests, 15 live simulator cases and 30 live paraphrases. The separate Hinglish change passed its five safety checks but missed the 30/30 paraphrase threshold when one request timed out. It was reverted. See [the run log](docs/AI_USAGE.md).
