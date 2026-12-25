@@ -104,3 +104,36 @@ test('one tracking stream reports a status change and closes at cancellation', a
   expect(result.tools).toEqual(['track_order', 'track_order'])
   expect(result.order.status).toBe('CANCELLED')
 })
+
+test('the whole usual quantity must fit and the restaurant must still be open', async () => {
+  const chat = await session({ budget: 550 })
+  await chat('2 D0604')
+  await chat('yes')
+  expect((await chat('my usual')).text).toContain('D0604')
+  try {
+    await db.query("UPDATE dishes SET price_paise=28000 WHERE id='D0604'")
+    const blocked = await chat('preview usual')
+    expect(blocked.preview).toBe(false)
+    expect(blocked.tools).not.toContain('add_to_cart')
+    await db.query("UPDATE dishes SET price_paise=27200 WHERE id='D0604'")
+    await db.query(
+      "UPDATE restaurants SET details=jsonb_set(details::jsonb,'{is_open}','false')::text WHERE id='R025'",
+    )
+    const closed = await chat('my usual')
+    expect(closed.text).toContain('can’t verify')
+    expect(closed.text).not.toContain('D0604')
+  } finally {
+    await db.query("UPDATE dishes SET price_paise=27200 WHERE id='D0604'")
+    await db.query(
+      "UPDATE restaurants SET details=jsonb_set(details::jsonb,'{is_open}','true')::text WHERE id='R025'",
+    )
+  }
+})
+
+test('cancelled orders never count as preferences', async () => {
+  const chat = await session()
+  await chat('D0604')
+  await chat('yes')
+  expect((await chat('cancel order')).order.status).toBe('CANCELLED')
+  expect((await chat('my usual')).text).toContain('No past meals')
+})
