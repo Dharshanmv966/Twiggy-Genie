@@ -536,3 +536,4 @@ fieldset label {
     height: 40px;
   }
 }
+.voice-note { font-size: 14px; color: var(--green); }

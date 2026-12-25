@@ -1,3 +1,4 @@
+import { useVoice, ReadReply, canSendDraft } from './voice.js'
 import { createRoot } from 'react-dom/client'
 import { trackWhileActive } from './tracking.js'
 import { useEffectEvent, useEffect, useRef, useState } from 'react'
@@ -66,6 +67,8 @@ function App() {
   const state = useRef(sessionStorage.getItem('state') || ''),
     bottom = useRef<HTMLDivElement>(null)
   const [trackingError, showError] = useState(false)
+  const voice = useVoice(type)
+  const allowed = canSendDraft(input, voice.dictated)
   const profile = cart?.constraints ?? demo
   const count = cart?.items.reduce((n, i) => n + i.quantity, 0) || 0
   function save(s = '') {
@@ -142,6 +145,7 @@ function App() {
   }, [trackingId])
   async function send(message: string) {
     if (!message.trim() || busy) return
+    voice.clear()
     type('')
     wait(true)
     confirm(false)
@@ -179,6 +183,8 @@ function App() {
     }
   }
   function reset() {
+    voice.clear()
+    type('')
     save()
     setMessages([])
     setCart(undefined)
@@ -254,6 +260,7 @@ function App() {
                     </strong>
                     <Trace trace={m.trace} />
                     <div className="answer">{m.progress || m.reply}</div>
+                    {!m.progress && m.reply && !voice.listening && <ReadReply text={m.reply} />}
                   </article>
                 ))}
                 {preview && (
@@ -276,7 +283,7 @@ function App() {
               className="compose"
               onSubmit={(e) => {
                 e.preventDefault()
-                void send(input)
+                if (allowed && !voice.listening) void send(input)
               }}
             >
               <input
@@ -284,12 +291,21 @@ function App() {
                 placeholder={busy ? 'One moment…' : 'Ask Genie for a meal…'}
                 value={input}
                 maxLength={650}
-                onChange={(e) => type(e.target.value)}
+                readOnly={voice.listening}
+                onChange={(e) => {
+                  if (!e.target.value) voice.clear()
+                  type(e.target.value)
+                }}
               />
-              <button className="primary" aria-label="Send" disabled={busy || !input.trim()}>
+              {!busy && !input && voice.button}
+              <button className="primary" aria-label="Send" disabled={busy || !allowed || voice.listening}>
                 <ArrowUp />
               </button>
             </form>
+            <div role="status" className="voice-note">
+              {input.length > 650 ? 'Shorten your message to 650 characters.' :
+                voice.dictated && !allowed ? 'Clear this draft and type yes, or tap Yes, confirm.' : voice.notice}
+            </div>
             <small>
               {!cart ? 'Start in demo mode or sign in. ' : ''}Simulated orders only · No payments
             </small>
