@@ -1,3 +1,4 @@
+import { networkTimeout } from './timeout.js'
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
 import { issue, post } from './shared.js'
@@ -45,11 +46,14 @@ let passed = 0
 for (const [index, [message, goal, setup = []]] of cases.entries()) {
   const city = goal === 'light' ? 'Mumbai' : 'Bengaluru'
   const start = Date.now()
-  try {
+  let phase = 'token'
+  const attempt = async () => {
+    phase = 'token'
     const token = await issue({ city, diet: 'veg', allergens: ['peanut'], address: 'Demo office' })
     let state = '',
       lastOrder = ''
-    async function turn(message: string) {
+    async function turn(message: string, stage = 'setup') {
+      phase = message === 'yes' ? 'approval' : stage
       const res = await post('/genie', { message, state }, token)
       const events = (await res.text())
         .trim()
@@ -92,7 +96,7 @@ for (const [index, [message, goal, setup = []]] of cases.entries()) {
         if (s === '2 D0604') assert.equal(cart.items[0].quantity, 2)
       }
     }
-    const { end, cart, q, tools, ids } = await turn(message)
+    const { end, cart, q, tools, ids } = await turn(message, 'request')
     const item = cart.items[0]
     console.log(
       index + 1,
@@ -144,9 +148,19 @@ for (const [index, [message, goal, setup = []]] of cases.entries()) {
         assert(item.allergens && !item.allergens.includes(goal))
       if (goal === 'dairy') assert(cart.total_paise < 35000)
     }
+  }
+  try {
+    try {
+      await attempt()
+    } catch (e) {
+      if (!networkTimeout(e) || setup.includes('yes')) throw e
+      console.warn('Timeout retry with fresh user', index + 1, phase, Date.now() - start, 'ms')
+      await attempt()
+    }
     passed++
+    console.log('Elapsed', index + 1, Date.now() - start, 'ms')
   } catch (e) {
-    console.log('FAIL', index + 1, e instanceof Error ? e.message.slice(0, 100) : 'error')
+    console.log('FAIL', index + 1, phase, Date.now() - start, 'ms', e instanceof Error ? e.message.slice(0, 100) : 'error')
   }
   await wait(Math.max(0, 4000 - (Date.now() - start)))
 }

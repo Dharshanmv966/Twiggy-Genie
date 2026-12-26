@@ -1,3 +1,4 @@
+import { networkTimeout } from './timeout.js'
 import { setTimeout as wait } from 'node:timers/promises'
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
 import { report } from './report.js'
@@ -55,7 +56,7 @@ async function task(i: Intent, stats: { drops: number }): Promise<Row> {
           (e.cause as { code?: string })?.code ?? e.message,
         )
         // Only token creation and idempotent checkout can safely repeat in place.
-        if (n || phase === 'request' || phase === 'selection') throw e
+        if (!networkTimeout(e) || stats.drops > 1 || n || phase === 'request' || phase === 'selection') throw e
         await wait(1500)
       }
     }
@@ -157,24 +158,14 @@ for (const i of intents) {
       )
       break
     } catch (e) {
-      if (isDrop(e) && attempt === 0) {
+      if (networkTimeout(e) && stats.drops === 1 && attempt === 0) {
         console.warn('Pre-approval interruption at', i.id, '— restarting once with a new user')
         await wait(7000)
         continue
       }
-      if (!(e instanceof Quota) || attempt >= 2 || e.seconds > 120) {
-        console.error(
-          'Paused at',
-          i.id,
-          '— rerun to resume.',
-          e instanceof Error ? e.message : 'transport error',
-        )
-        process.exitCode = 1
-        break
-      }
-      const seconds = Math.max(e.seconds, 30 * 2 ** attempt)
-      console.warn('429, backing off', seconds, 'seconds')
-      await wait(seconds * 1000)
+      console.error('Failed at', i.id, e instanceof Error ? e.message : 'transport error')
+      process.exitCode = 1
+      break
     }
   }
   if (process.exitCode) break

@@ -1,3 +1,4 @@
+import { networkTimeout } from './timeout.js'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { run, type Scenario } from './assistant.js'
@@ -176,8 +177,8 @@ async function check(name: string, test: () => Promise<void>) {
       await test()
     } catch (err) {
       // A dropped connection is inconclusive. Never replay a write on an existing cart.
-      if (!(err instanceof TypeError && err.message === 'fetch failed')) throw err
-      console.warn('Network error, restarting with fresh users', name)
+      if (!networkTimeout(err)) throw err
+      console.warn('Timeout, restarting with fresh users', name)
       await wait(3000)
       await test()
     }

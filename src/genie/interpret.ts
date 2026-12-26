@@ -6,6 +6,14 @@ import type { Emit } from './client.js'
 // No tool output, address, profile or history goes to Gemini.
 export async function interpret(text: string, model: Provider, emit: Emit): Promise<Plan> {
   const lower = text.toLowerCase().trim()
+  if (/^(?:one|1) more(?: please)?[.!]?$/.test(lower)) return { action: 'set' }
+  const explicit = lower.match(/^(?:add |order )?(?:([1-9]\d?)\s+)?(d[0-9]{4})[.!]?$/)
+  if (explicit)
+    return {
+      action: 'add',
+      quantity: explicit[1] ? Number(explicit[1]) : undefined,
+      dish_id: explicit[2].toUpperCase(),
+    }
   const mixed = hinglish(lower)
   if (mixed) return mixed
   if (/^(?:get me )?(?:something|anything) (?:nice|good|tasty|delicious)[.!?]?$/.test(lower))
@@ -16,7 +24,6 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
   if (/^jain(?: please)?[.!]?$/.test(lower)) return { action: 'add', diet: 'jain' }
   if (/^no nuts?(?: please)?[.!]?$/.test(lower))
     return { action: 'add', allergens: ['peanut', 'tree_nut'] }
-  if (/^(?:one|1) more(?: please)?[.!]?$/.test(lower)) return { action: 'set' }
   if (/^(?:remove|delete) (?:the )?[a-z]+(?: please)?[.!]?$/.test(lower))
     return { action: 'remove' }
   if (/^(?:swap|replace).*(less spicy|milder)[.!]?$/.test(lower)) return { action: 'swap' }
@@ -27,13 +34,6 @@ export async function interpret(text: string, model: Provider, emit: Emit): Prom
     return {
       action: 'set',
       quantity: Number(count[1]) || ['', 'one', 'two', 'three'].indexOf(count[1]),
-    }
-  const explicit = lower.match(/^(?:add |order )?(?:([1-9]\d?)\s+)?(d[0-9]{4})[.!]?$/)
-  if (explicit)
-    return {
-      action: 'add',
-      quantity: explicit[1] ? Number(explicit[1]) : undefined,
-      dish_id: explicit[2].toUpperCase(),
     }
   emit({ progress: 'Reading your request' })
   const normalized = text.replace(/\bordr\b/gi, 'order').replace(/\bsmth\b/gi, 'something')

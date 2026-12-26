@@ -115,3 +115,7 @@ The simulator derives status on read. A short SSE watch can therefore push trans
 Dictation creates a draft. Its source stays marked across edits until cleared so a spoken yes cannot approve checkout through Send or Enter. Read aloud needs a tap because replies can contain private details. Only the browser handles speech. OS keyboard dictation is indistinguishable from typing, and still requires submitting the text.
 
 The reverted Hinglish experiment handled supported phrases before the model, validated the same plan and asked for clarification on unmatched terms in that path. It could not approve a purchase. Budget and ETA used separate units. Live tests deliberately started with a nonveg profile and no exclusions to catch restrictions that the interpretation might lose.
+
+## 2026-12-26 · One Hinglish retry
+
+Before running, the owner set the release gate at all local tests, 15/15 live hidden-sim, 30/30 live paraphrases, at least 34/40 fresh official intents, zero constraint violations and all five Hinglish cases live. A wrong interpretation stays a failure. Only a pure network timeout may receive one logged retry. No suite rerun. On failure revert to the tagged voice release. Scoring rules, prompts, fixtures and time limits stay unchanged.
