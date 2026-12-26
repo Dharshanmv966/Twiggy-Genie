@@ -1,3 +1,4 @@
+import { hinglish } from './hinglish.js'
 import { intent, type Plan, type Provider } from './provider.js'
 import { allergen } from '../auth.js'
 import type { Emit } from './client.js'
@@ -5,6 +6,8 @@ import type { Emit } from './client.js'
 // No tool output, address, profile or history goes to Gemini.
 export async function interpret(text: string, model: Provider, emit: Emit): Promise<Plan> {
   const lower = text.toLowerCase().trim()
+  const mixed = hinglish(lower)
+  if (mixed) return mixed
   if (/^(?:get me )?(?:something|anything) (?:nice|good|tasty|delicious)[.!?]?$/.test(lower))
     return { action: 'clarify' }
   if (/^(?:something |a )?(?:lighter|light)(?: meal)?[.!]?$/.test(lower))
