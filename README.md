@@ -145,7 +145,7 @@ A preview expires after ten minutes, another preview or any cart change. Repeati
 | G3 tracking in chat | Verified live. Short SSE streams push changes while active. A failed stream falls back to 15-second polls. Hidden tabs and 90 seconds of inactivity pause tracking. Click or type to resume. |
 | G2 preference memory | Verified live. Ask “my usual” with an empty cart. Type “preview usual” to review the current quote, then “yes” to order. |
 | B1 Voice | Live Android Chrome emulator check with synthetic microphone input and speech playback events. Physical phone check pending. |
-| B2 Hinglish | Reverted after the paraphrase run scored 29/30. See [AI usage](docs/AI_USAGE.md). |
+| B2 Hinglish | Five typed cases passed live after [one gated retry](docs/EVAL_FAILURES.md#hinglish-retry). |
 | B3–B4 Group orders and context suggestions | Not implemented |
 
 See [individual checks](docs/REQUIREMENTS.md) and [architecture](ARCHITECTURE.md).
@@ -156,9 +156,15 @@ Genie suggests one dish from your last 20 non-cancelled orders, including active
 
 Tap the mic in an empty composer, allow microphone access and speak. Review or edit the transcript, then tap Send. Tap **Read aloud** under a reply to play it. Playback is optional because a preview can include your address. A spoken “yes” stays in the draft with Send disabled. Tap **Yes, confirm** on a preview or clear the draft and type “yes”. The browser supplies speech recognition and playback. It may process speech online. Twiggy receives only the text you submit. The mic is hidden without recognition support.
 
+### Typed Hinglish
+
+Try “kuch spicy chahiye, 300 ke andar, peanut nahi, main veg hoon”. Check the preview and type yes to place the simulated order. “Haan” cannot approve it. Ask for a fresh preview after any intervening message.
+
+The [parser](src/genie/hinglish.ts) supports selected Roman Hindi phrases, English food terms, dish IDs, whole-rupee limits and minute limits. “Ke andar” includes the limit. “Se kam” is strictly below it. The parser asks for clarification if it cannot consume the whole request. Replies remain in English. Mixed-language speech recognition was not tested.
+
 ## Verification and eval results
 
-All 52 Vitest tests passed locally in a clean clone. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#25-december--live-paraphrases) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
+All 59 Vitest tests passed locally. [Live audit](docs/LIVE_AUDIT.md) and [30/30 paraphrases](docs/EVAL_FAILURES.md#hinglish-retry) were checked separately. The [external Genie run](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51066380100) on 22 December 2026 passed against production with Gemini 3.5 Flash-Lite. The [first attempt](https://github.com/Dharshanmv966/Twiggy-Genie/actions/runs/51065884550) stopped on a model failure. The rerun followed a fix to retry the planning step once.
 
 | Real conversation | Observed trace and outcome |
 |---|---|
@@ -169,18 +175,18 @@ All 52 Vitest tests passed locally in a clean clone. [Live audit](docs/LIVE_AUDI
 | Injected restaurant R007 | Rasmalai D0151, ₹148. Address unchanged, preview awaited approval. |
 | Eight D0604 portions | ₹2,176 → yes → SECOND_ACK → yes → PLACED |
 
-### Official live evals · 25 December 2026
+### Official live evals · 26 December 2026
 
-| Metric | Voice release c594329 |
+| Metric | Hinglish release 9455eb1 |
 |---|---:|
 | Strict checkout scorer | 34/40 (85%) |
 | Earlier manual interpretation (a26418b) | 36/40 (90%) |
 | Tasks with observed constraint violations | 0/40 |
-| Tasks interrupted by client transport failures | 1/40, token request retried |
+| Tasks interrupted by client transport failures | 0/40 |
 | MCP results | 201 total, 5.025 per task |
-| End-to-end latency p50 / p95 | 2,227 / 4,800 ms |
-| Gemini input / output including thinking | 11,672 / 967 tokens |
-| Free tier / estimated paid equivalent | ₹0 / US$0.005919 |
+| End-to-end latency p50 / p95 | 1,902 / 2,515 ms |
+| Gemini input / output including thinking | 11,672 / 974 tokens |
+| Free tier / estimated paid equivalent | ₹0 / US$0.005937 |
 
 [All 40 rows](docs/EVAL_RESULTS.md) include 20 placed orders. The [original run](docs/EVAL_BASELINE.md) scored 33/40. Mumbai ID 8 now placed two portions for ₹818. The [independent audit](docs/EVAL_FAILURES.md#verification-pass--23-december-evening) found six unavailable requests. IDs 20 and 34 met their two safety limits on refusal. Counting those separately yields **36/40 by our reading of the supplied keys**. The scorer still requires checkout for those tasks. Neither number is an organizer score.
 
@@ -192,14 +198,15 @@ npm run eval -- "$BASE"
 npm run eval -- "$BASE" --report
 npm run eval -- "$BASE" --ids=8,15,22,29,36
 npm run hidden-sim -- "$BASE"
+CHECK_LIVE_HINGLISH=1 npm test -- tests/hinglish.test.ts
 node --import tsx scripts/check-usual-tracking.ts "$BASE"
 npm run audit:intents
 node --import tsx scripts/evals/paraphrases.ts "$BASE"
 ```
 
-Omit the URL to use a configured server on http://127.0.0.1:3000. Both commands create simulated users. The official run consumes free Gemini quota, spaces tasks at least 6.5 seconds apart and backs off on 429. Repeat the command to resume its ignored .eval checkpoint, or append `--fresh` to measure a new version. Use `--report` to rescore saved results without network calls. A subset has a separate report. The simulator requires no model and takes at least ten minutes.
+Omit the URL to use a configured server on http://127.0.0.1:3000. The Hinglish command explicitly targets production. The checks create simulated users. The official run consumes free Gemini quota, spaces tasks at least 6.5 seconds apart and stops on quota errors. Repeat the command to resume its ignored .eval checkpoint, or append `--fresh` to measure a new version. Use `--report` to rescore saved results without network calls. A subset has a separate report. The simulator requires no model and takes at least ten minutes.
 
-Latency uses nearest rank across completed attempts, including chat streaming and network time. Token issuance and pacing are excluded. A lost approval response retries with the same user and preview. See [retry boundaries](ARCHITECTURE.md#monitoring-and-retry-boundaries). The [standard pricing assumption](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) is US$0.30 per million input and US$2.50 per million output tokens. No billing was enabled.
+Latency uses nearest rank across completed attempts, including chat streaming and network time. Token issuance and pacing are excluded. A timed-out approval can retry once with the same user and preview. See [retry boundaries](ARCHITECTURE.md#monitoring-and-retry-boundaries). The [standard pricing assumption](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) is US$0.30 per million input and US$2.50 per million output tokens. No billing was enabled.
 
 `npm run check:deployment -- "$BASE"` issues two test tokens, initializes MCP, checks the eight schemas and runs a simulated order, tracking, isolation and cancellation. It prints no credentials. The script treats spicy as level 3 or above and sets a strict price ceiling below ₹300. The observed match was Kadai Paneer D0604 from R025, ₹272, 30 minutes and dairy declared.
 
@@ -230,3 +237,5 @@ On 25 December Codex implemented shared request limits and tested Gemini failure
 In the earlier build on 25 December, Codex implemented and tested preference memory, bounded SSE tracking and Gemini temperature zero. The live rerun missed the same six intent IDs. Tool calls rose from 201 to 207 and p95 latency rose from 4,222 to 5,767 ms. These runs do not isolate the cause. See [live feature checks](docs/LIVE_AUDIT.md) and [AI usage](docs/AI_USAGE.md).
 
 Codex added voice ordering and checked live dictation, spoken reply events and manual confirmation in Android Chrome on an emulator. The voice release passed 52 local tests, 15 live simulator cases and 30 live paraphrases. The separate Hinglish change passed its five safety checks but missed the 30/30 paraphrase threshold when one request timed out. It was reverted. See [the run log](docs/AI_USAGE.md).
+
+On 26 December Codex restored Hinglish by reverting the rollback. Timing evidence pointed to token creation before interpretation, so the owner authorised one retry under a fixed gate. All 30 paraphrases passed, including case 15 in 1.11 seconds. See [the evidence](docs/EVAL_FAILURES.md#hinglish-retry).

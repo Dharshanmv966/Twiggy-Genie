@@ -131,3 +131,23 @@ Fresh run, 34/40 strict (85%), zero observed violations, no client transport fai
 - 20 and 34 had no matching dessert. The saved carts each totalled ₹0. Mumbai offered D0178 and D0195 at ₹114 and D1226 at ₹136. All three declare no tree nuts, though the first two declare peanuts. Hyderabad offered no IDs. The two supplied checks are tree nut exclusion and a ₹150 maximum. Counting these two refusals separately gives **36/40 (90%) by manual expectation-key interpretation**. The strict checkout score stays 34/40.
 
 The same revision also passed 15/15 live simulator scenarios including real expiry and 30/30 live paraphrases. A separate clean public clone passed the README build and 44/44 tests locally.
+
+## Hinglish retry
+
+On 25 December, 4a636be passed five live Hinglish cases but scored 29/30 on the English paraphrases. The runner logged “FAIL 15 The operation was aborted due to timeout”. The standalone follow-up returned two D0604 portions for ₹544. The original gate still required rollback, recorded in 09be47b. The owner authorised one fresh run after investigating the timeout.
+
+**What timed out?** The saved paraphrase log ran from 22:53:00 to 22:55:22 IST, about 142 seconds. [The original loop](https://github.com/Dharshanmv966/Twiggy-Genie/blob/4a636be/scripts/evals/paraphrases.ts) paced all 30 cases, including the final one, at a minimum of four seconds each. The other 29 consumed at least 116 seconds. That leaves at most about 26 seconds for case 15. The [fetch deadlines](../scripts/evals/shared.ts) were 25 seconds for a fresh token and 65 seconds for chat. Only the token deadline fits. This points to token creation before either chat message. The old log lacks a phase and request ID. Vercel Hobby had already discarded the runtime logs. We cannot tell which network or service component delayed the token.
+
+**Did interpretation get slower?** Before and after restoration, the interpreter returned the same add and set plans for D0604 and “one more please”. A local counter saw zero model calls on either version. The provider, prompt and model retry logic were unchanged. Two batches of 50,000 calls per version and message averaged under three microseconds per call in each batch. This is local parser timing only. The two exact shortcuts now run before the Hinglish vocabulary check. The [regression test](../tests/english-path.test.ts) fails on an unexpected model call.
+
+**26 December, 9455eb1.** The [fixed gate](DECISIONS.md#2026-12-26--one-hinglish-retry) allowed one logged retry only for a network timeout. No runner retry was used. Case 15 passed in 1,110 ms including token, setup and edit, with two D0604 portions, ₹544 and a preview. The runner now reports elapsed time and identifies the phase of failures.
+
+| Check | Result |
+|---|---|
+| Local build and Vitest | Build passed, 59/59 |
+| Live hidden-sim | 15/15 including real expiry |
+| Live paraphrases | 30/30 |
+| [Live Hinglish](../tests/hinglish.test.ts) | 5/5 |
+| [Fresh official run](EVAL_RESULTS.md) | 34/40, zero observed violations and zero transport failures |
+
+The strict misses are still 5, 6, 15, 20, 29 and 34. Official intent 15 and English paraphrase 15 are separate tests. No wrong interpretation was retried or replaced.
